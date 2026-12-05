@@ -107,6 +107,7 @@ function makeEnv(opts = {}) {
     insertSheet(name, idx) { const s = new Sheet(this, name); if (idx == null) this.sheets.push(s); else this.sheets.splice(idx, 0, s); return s; },
     deleteSheet(s) { this.sheets = this.sheets.filter((x) => x !== s); },
     getSpreadsheetTimeZone() { return 'Asia/Baghdad'; },
+    name: 'دفتري', getName() { return this.name; }, rename(n) { this.name = n; },
     getUrl() { return 'https://docs.google.com/spreadsheets/d/TEST/edit'; },
     copies: [],
     copy(name) {

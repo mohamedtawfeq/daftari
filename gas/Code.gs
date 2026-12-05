@@ -11,11 +11,12 @@
  * تگدر تعدّل أو تضيف أسطر بالحركات والديون والخطة من الشيت مباشرة؛ التطبيق يقراها أول ما ترجع له.
  * لا تغيّر عناوين الأعمدة ولا أسماء الصفحات.
  *
- * «امسح كل البيانات» بالتطبيق ما يضيّع شي: قبل المسح تنحفظ نسخة كاملة من هذا الملف باسم «دفتري — أرشيف <التاريخ>» بـ Drive،
- * وبعدها هذا الملف يتفرغ ويكمل كدفتر جديد. (لهذا السكربت يطلب صلاحية إنشاء ملفات شيت.)
+ * «امسح كل البيانات» بالتطبيق ما يضيّع شي: قبل المسح تنحفظ نسخة كاملة من هذا الملف باسم «نظام حساباتي — أرشيف <التاريخ>» بـ Drive،
+ * وبعدها هذا الملف يتفرغ ويكمل كدفتر جديد باسم «نظام حساباتي». (لهذا السكربت يطلب صلاحية إنشاء ملفات شيت.)
  */
 
 var APP_TITLE = 'دفتري';
+var FILE_NAME = 'نظام حساباتي'; // اسم ملف الشيت، والأرشيف ينسمّى «نظام حساباتي — أرشيف <التاريخ>»
 var TAB = { tx: 'الحركات', sum: 'الملخص', debts: 'الديون', plan: 'خطة الواردات', sys: '_النظام' };
 
 var TX_HEAD = ['التاريخ', 'الوقت', 'النوع', 'البند', 'المبلغ', 'العملة', 'سعر الدولار', 'بالدينار', 'ملاحظة', 'المعرّف', 'تفاصيل'];
@@ -191,8 +192,9 @@ function hasData_(st) {
 /** A full copy of this file, as it is before the wipe. Throws if it can't be made, so the wipe is skipped and nothing is lost. */
 function archive_() {
   var ss = SpreadsheetApp.getActive();
-  var name = APP_TITLE + ' — أرشيف ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
+  var name = FILE_NAME + ' — أرشيف ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
   var copy = ss.copy(name);
+  if (ss.getName() !== FILE_NAME) ss.rename(FILE_NAME);
   return { name: name, url: copy.getUrl() };
 }
 
