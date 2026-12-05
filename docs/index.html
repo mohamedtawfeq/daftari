@@ -24,17 +24,19 @@
   <p id="msg">نفتح دفترك…</p>
 </main>
 <script>
-  // دفتري's front door: a page with the app icon that hands over to the owner's Apps Script web app.
+  // دفتري's front door: carries the app icon for the home screen, then hands over to the owner's Apps Script web app.
   // The deployment id comes from the link itself (?app=…), so nothing private is stored in this public repo.
+  // First visit (no &go=1): show how to add it to the home screen, and quietly add &go=1 to the address,
+  // so the saved home-screen icon opens the app straight away.
   (function () {
-    var KEY = 'daftari.app';
-    var id = new URLSearchParams(location.search).get('app') || '';
-    try { if (id) localStorage.setItem(KEY, id); else id = localStorage.getItem(KEY) || ''; } catch (e) {}
-    if (/^[A-Za-z0-9_-]{20,120}$/.test(id)) {
-      location.replace('https://script.google.com/macros/s/' + id + '/exec');
-    } else {
-      document.getElementById('msg').innerHTML = 'افتح هذي الصفحة من رابط دفتري الكامل اللي بيه <b>?app=</b>';
-    }
+    var q = new URLSearchParams(location.search);
+    var id = q.get('app') || '';
+    var msg = document.getElementById('msg');
+    if (!/^[A-Za-z0-9_-]{20,120}$/.test(id)) { msg.innerHTML = 'افتح هذي الصفحة من رابط دفتري الكامل اللي بيه <b>?app=</b>'; return; }
+    var app = 'https://script.google.com/macros/s/' + id + '/exec';
+    if (q.get('go') === '1' || navigator.standalone) { location.replace(app); return; }
+    try { history.replaceState(null, '', location.pathname + '?app=' + encodeURIComponent(id) + '&go=1'); } catch (e) {}
+    msg.innerHTML = 'حتى تضيف دفتري للشاشة الرئيسية بهذا اللوكو:<br>دوس زر المشاركة <b>⬆︎</b> ← <b>إضافة إلى الشاشة الرئيسية</b>.<br><br><a href="' + app + '">افتح دفتري هسه</a>';
   })();
 </script>
 </body>
