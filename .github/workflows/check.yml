@@ -1,0 +1,14 @@
+name: check
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Build
+        run: python3 build.py
+      - name: dist/ matches the source
+        run: git diff --exit-code -- dist/
+      - name: Backend tests (Code.gs against an in-memory sheet)
+        run: node test/gas_unit.js
