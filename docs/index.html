@@ -7,7 +7,9 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="دفتري">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="https://mohamedtawfeq.github.io/daftari/apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" sizes="180x180" href="https://mohamedtawfeq.github.io/daftari/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="180x180" href="https://mohamedtawfeq.github.io/daftari/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
@@ -34,7 +36,10 @@
     var msg = document.getElementById('msg');
     if (!/^[A-Za-z0-9_-]{20,120}$/.test(id)) { msg.innerHTML = 'افتح هذي الصفحة من رابط دفتري الكامل اللي بيه <b>?app=</b>'; return; }
     var app = 'https://script.google.com/macros/s/' + id + '/exec';
-    if (q.get('go') === '1' || navigator.standalone) { location.replace(app); return; }
+    // Only hand over when a person is looking: iOS loads the saved link in the background to read its icon,
+    // and if this page redirected right away it would read Google's page (no icon) instead and show a letter.
+    function go() { if (document.visibilityState === 'visible') setTimeout(function () { location.replace(app); }, 350); }
+    if (q.get('go') === '1' || navigator.standalone) { go(); document.addEventListener('visibilitychange', go); return; }
     try { history.replaceState(null, '', location.pathname + '?app=' + encodeURIComponent(id) + '&go=1'); } catch (e) {}
     msg.innerHTML = 'حتى تضيف دفتري للشاشة الرئيسية بهذا اللوكو:<br>دوس زر المشاركة <b>⬆︎</b> ← <b>إضافة إلى الشاشة الرئيسية</b>.<br><br><a href="' + app + '">افتح دفتري هسه</a>';
   })();
