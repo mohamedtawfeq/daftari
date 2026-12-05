@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتري</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="دفتري">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: -apple-system, system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; box-sizing: border-box; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  p { color: #aaa; margin: 0; font-size: 15px; line-height: 1.6; }
+  a { color: #ff7a1a; }
+</style>
+</head>
+<body>
+<main>
+  <img src="apple-touch-icon.png" alt="">
+  <p id="msg">نفتح دفترك…</p>
+</main>
+<script>
+  // دفتري's front door: a page with the app icon that hands over to the owner's Apps Script web app.
+  // The deployment id comes from the link itself (?app=…), so nothing private is stored in this public repo.
+  (function () {
+    var KEY = 'daftari.app';
+    var id = new URLSearchParams(location.search).get('app') || '';
+    try { if (id) localStorage.setItem(KEY, id); else id = localStorage.getItem(KEY) || ''; } catch (e) {}
+    if (/^[A-Za-z0-9_-]{20,120}$/.test(id)) {
+      location.replace('https://script.google.com/macros/s/' + id + '/exec');
+    } else {
+      document.getElementById('msg').innerHTML = 'افتح هذي الصفحة من رابط دفتري الكامل اللي بيه <b>?app=</b>';
+    }
+  })();
+</script>
+</body>
+</html>
