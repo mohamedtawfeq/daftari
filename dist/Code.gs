@@ -51,6 +51,7 @@ function doGet() {
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutputFromFile('Index');
   return out
     .setTitle(APP_TITLE)
+    .setFaviconUrl(ICON_URL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -62,6 +63,7 @@ function doGet() {
  */
 var GH = { repo: 'mohamedtawfeq/daftari', path: 'dist/Index.html', ref: 'main' };
 var GH_CHUNK = 40000;
+var ICON_URL = 'https://raw.githubusercontent.com/' + GH.repo + '/' + GH.ref + '/assets/icon-180.png';
 
 function remoteIndex_() {
   var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');

@@ -2,6 +2,7 @@
 /** @jsxFrag Fragment */
 const { createElement: h, Fragment, useState, useEffect, useMemo, useRef, useSyncExternalStore } = React;
 import { AppCtx } from './appctx.js';
+import { LOGO } from './logo.js';
 import { init, subscribe, getState, replaceAll, markSeen, seenNow, autoPostJams } from './store.js';
 import { compute, alerts as buildAlerts } from './calc.js';
 import { setDigits, todayISO, fmt, digits } from './util.js';
@@ -30,7 +31,7 @@ function Boot() {
     <>
     <Ambient />
     <div className="boot" aria-busy="true" aria-label="يحمّل دفترك">
-      <div className="brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span className="brand-name">دفتري</span></div>
+      <div className="brand brand-logo"><img className="logo-img" src={LOGO} alt="" /><span className="brand-name">دفتري</span></div>
       <div className="boot-cards"><span /><span /><span /></div>
       <p>نجيب دفترك…</p>
     </div>

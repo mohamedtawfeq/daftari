@@ -789,6 +789,10 @@ button.card { text-align: start; color: inherit; font: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand-name { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
 .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--acc); display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); padding: 7px 6px; gap: 3px; }
+.brand-logo { flex-direction: column; gap: 8px; }
+.logo-img { width: 84px; height: 84px; object-fit: contain; display: block; filter: drop-shadow(0 6px 24px rgba(255, 106, 0, 0.25)); }
+.onb-brand.brand-logo { align-items: flex-start; }
+.onb-brand .logo-img { width: 64px; height: 64px; }
 .brand-mark i { display: block; border-radius: 2px; background: var(--acc-ink); }
 .brand-mark i:nth-child(2) { width: 70%; }
 .brand-mark i:nth-child(3) { width: 45%; }

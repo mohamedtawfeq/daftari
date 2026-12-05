@@ -2,6 +2,7 @@
 /** @jsxFrag Fragment */
 const { createElement: h, Fragment, useState } = React;
 import { Icon } from './icons.jsx';
+import { LOGO } from './logo.js';
 import { Btn, MoneyField, TextField, Slider, Seg, cx } from './ui.jsx';
 import { defaultProfile, setProfile } from './store.js';
 import { digits, pct, parseNum, todayISO, fmt } from './util.js';
@@ -32,7 +33,7 @@ export function Onboarding() {
   return (
     <div className="onb">
       <div className="onb-card">
-        <div className="brand onb-brand"><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span><span className="brand-name">دفتري</span></div>
+        <div className="brand onb-brand brand-logo"><img className="logo-img" src={LOGO} alt="" /><span className="brand-name">دفتري</span></div>
         <div className="onb-steps" aria-label="الخطوات">
           {steps.map((s, i) => <span key={s} className={cx('onb-step', i === step && 'is-on', i < step && 'is-done')}>{digits(String(i + 1))} · {s}</span>)}
         </div>
