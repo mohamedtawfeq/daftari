@@ -54,22 +54,23 @@ function doGet() {
 
 /**
  * الواجهة تنسحب من GitHub (dist/Index.html بالريبو) حتى أي تعديل ينرفع هناك يوصل للتطبيق مباشرة بدون نشر جديد.
- * يحتاج GITHUB_TOKEN بخصائص السكربت (مفتاح قراءة فقط لريبو daftari). بدونه، أو إذا GitHub ما رد،
- * يشتغل التطبيق من ملف Index المحفوظ هنا. النسخة تنحفظ بالكاش ويُسأل GitHub بـ ETag، فإذا ما تغيّر شي يرجع 304 بسرعة.
+ * الريبو عام، فما يحتاج مفتاح. (إذا رجع Private، ضيف GITHUB_TOKEN بخصائص السكربت: مفتاح قراءة فقط لريبو daftari.)
+ * إذا GitHub ما رد، يشتغل التطبيق من آخر نسخة بالكاش، أو من ملف Index المحفوظ هنا.
+ * النسخة تنحفظ بالكاش ويُسأل GitHub بـ ETag، فإذا ما تغيّر شي يرجع 304 بسرعة.
  */
 var GH = { repo: 'mohamedtawfeq/daftari', path: 'dist/Index.html', ref: 'main' };
 var GH_CHUNK = 40000;
 
 function remoteIndex_() {
   var token = PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN');
-  if (!token) return null;
   var cache = CacheService.getScriptCache();
   var cached = readCachedIndex_(cache);
-  var headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' };
+  var url = token ? 'https://api.github.com/repos/' + GH.repo + '/contents/' + GH.path + '?ref=' + GH.ref
+    : 'https://raw.githubusercontent.com/' + GH.repo + '/' + GH.ref + '/' + GH.path;
+  var headers = token ? { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw', 'X-GitHub-Api-Version': '2022-11-28' } : {};
   if (cached) headers['If-None-Match'] = cached.etag;
   try {
-    var res = UrlFetchApp.fetch('https://api.github.com/repos/' + GH.repo + '/contents/' + GH.path + '?ref=' + GH.ref,
-      { headers: headers, muteHttpExceptions: true });
+    var res = UrlFetchApp.fetch(url, { headers: headers, muteHttpExceptions: true });
     var code = res.getResponseCode();
     if (code === 304 && cached) return cached.html;
     if (code === 200) {

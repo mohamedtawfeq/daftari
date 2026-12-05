@@ -191,8 +191,12 @@ ok(v.meta.ai === false, 'without AI.gs the app just hides the advisor chat');
 
 console.log('\n[14] the page comes from GitHub');
 const PAGE = '<!DOCTYPE html><html><body><div id="root" dir="rtl"></div>' + 'ب'.repeat(100000) + '</body></html>';
-env = makeEnv();
-ok(env.run('doGet').file === 'Index' && env.calls.fetch.length === 0, 'no token → bundled Index, no request');
+env = makeEnv({ fetch: () => ({ code: 200, text: PAGE, headers: { etag: 'W/"r1"' } }) });
+ok(env.run('doGet').html === PAGE && env.calls.fetch[0].url === 'https://raw.githubusercontent.com/mohamedtawfeq/daftari/main/dist/Index.html' && !env.calls.fetch[0].o.headers.Authorization, 'public repo, no token → raw file, no auth');
+env.run('doGet');
+ok(env.calls.fetch[1].o.headers['If-None-Match'] === 'W/"r1"', 'raw file asked with its ETag');
+env = makeEnv({ fetch: () => ({ code: 404, text: '404: Not Found' }) });
+ok(env.run('doGet').file === 'Index', 'repo unreachable (e.g. private again, no token) → bundled Index');
 let gh = { code: 200, text: PAGE, headers: { ETag: '"v1"' } };
 env = makeEnv({ props: { GITHUB_TOKEN: 't' }, fetch: () => gh });
 ok(env.run('doGet').html === PAGE, 'token → page from GitHub');
