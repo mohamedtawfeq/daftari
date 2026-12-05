@@ -295,8 +295,8 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   ok((await page.locator('.onb').count()) === 1, 'onboarding shown');
   const nextColor = await painted(page, page.locator('.onb-foot button', { hasText: 'التالي' }));
   ok(nextColor && nextColor.r > 150 && nextColor.g > 60 && nextColor.b < 120, 'التالي is actually painted (orange, not covered): ' + JSON.stringify(nextColor && { r: Math.round(nextColor.r), g: Math.round(nextColor.g), b: Math.round(nextColor.b) }));
-  const brandColor = await painted(page, page.locator('.onb .brand-mark'));
-  ok(brandColor && brandColor.r > 150, 'brand mark painted');
+  const brandColor = await painted(page, page.locator('.onb .logo-img'));
+  ok(brandColor && brandColor.r > 150, 'logo painted');
   const left = await page.evaluate(() => [...window.__mock.docs.keys()]);
   ok(!left.some((k) => k.startsWith('months/')), 'demo months deleted: ' + left.join(','));
   await page.screenshot({ path: path.join(shots, '11-onb1.png') });
