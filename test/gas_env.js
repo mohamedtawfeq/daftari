@@ -108,6 +108,13 @@ function makeEnv(opts = {}) {
     deleteSheet(s) { this.sheets = this.sheets.filter((x) => x !== s); },
     getSpreadsheetTimeZone() { return 'Asia/Baghdad'; },
     getUrl() { return 'https://docs.google.com/spreadsheets/d/TEST/edit'; },
+    copies: [],
+    copy(name) {
+      if (opts.copyFails) throw new Error('no permission');
+      const snap = {}; this.sheets.forEach((sh) => { snap[sh.name] = JSON.parse(JSON.stringify(sh.cells)); });
+      this.copies.push({ name, snap });
+      return { getUrl: () => 'https://docs.google.com/spreadsheets/d/COPY' + this.copies.length + '/edit' };
+    },
     setActiveSheet() {}, toast() {},
     getUi() { return chain(); },
   };

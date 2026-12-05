@@ -3,6 +3,7 @@
 // Every change shows on screen at once, waits in a queue that survives reloads, and reaches the Google Sheet in order.
 // The sheet is read again whenever the app comes back to the foreground, so rows edited in Sheets show up too.
 import { deepMerge } from './store.js';
+import { toast } from './ui.jsx';
 
 const QKEY = 'daftari.google.queue';
 const docs = new Map();
@@ -90,6 +91,7 @@ async function flush() {
     fails = 0;
     saveQueue();
     if (res && typeof res.invalid === 'number') meta = Object.assign({}, meta, { invalid: res.invalid });
+    if (res && res.archive && res.archive.name) toast('بياناتك القديمة انحفظت بملف «' + res.archive.name + '» بـ Google Drive', { icon: 'check' });
     sending = false;
     setStatus(queue.length ? 'saving' : 'saved');
     if (queue.length) flush();

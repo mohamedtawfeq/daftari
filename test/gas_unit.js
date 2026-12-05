@@ -229,5 +229,25 @@ const gErr = (code, body) => { const e = makeEnv({ props: { GEMINI_API_KEY: 'g' 
 ok(gErr(429, { error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } }) === 'rate_limited', 'free quota used up → rate_limited');
 ok(gErr(400, { error: { status: 'INVALID_ARGUMENT', message: 'API key not valid' } }) === 'no_key', 'bad key → no_key');
 
+console.log('\n[16] starting over keeps an archive copy');
+env = makeEnv();
+load(env);
+apply(env, seedOps(seed));
+const txRows = env.sheet(TX).getLastRow();
+let wipe = JSON.parse(env.run('api_apply', JSON.stringify([{ o: 'profile', p: null }, { o: 'debts', items: {} }])));
+ok(env.ss.copies.length === 1 && /^دفتري — أرشيف \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(env.ss.copies[0].name), 'one archive: ' + (env.ss.copies[0] && env.ss.copies[0].name));
+ok(env.ss.copies[0].snap[TX].length === txRows, 'archive holds every transaction row (' + txRows + ')');
+ok(wipe.archive && wipe.archive.url.indexOf('COPY1') !== -1, 'app told where the archive is');
+v = load(env);
+ok(v.profile === null && env.sheet(TX).getLastRow() === 1, 'this file is fresh afterwards');
+wipe = JSON.parse(env.run('api_apply', JSON.stringify([{ o: 'profile', p: null }])));
+ok(env.ss.copies.length === 1 && !wipe.archive, 'wiping an empty file makes no archive');
+env = makeEnv({ copyFails: true });
+load(env);
+apply(env, seedOps(seed));
+wipe = JSON.parse(env.run('api_apply', JSON.stringify([{ o: 'profile', p: null }])));
+v = load(env);
+ok(v.profile && env.sheet(TX).getLastRow() === txRows && !wipe.archive, 'no archive possible → nothing wiped');
+
 console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

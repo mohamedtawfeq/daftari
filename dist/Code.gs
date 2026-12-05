@@ -11,7 +11,8 @@
  * تگدر تعدّل أو تضيف أسطر بالحركات والديون والخطة من الشيت مباشرة؛ التطبيق يقراها أول ما ترجع له.
  * لا تغيّر عناوين الأعمدة ولا أسماء الصفحات.
  *
- * @OnlyCurrentDoc
+ * «امسح كل البيانات» بالتطبيق ما يضيّع شي: قبل المسح تنحفظ نسخة كاملة من هذا الملف باسم «دفتري — أرشيف <التاريخ>» بـ Drive،
+ * وبعدها هذا الملف يتفرغ ويكمل كدفتر جديد. (لهذا السكربت يطلب صلاحية إنشاء ملفات شيت.)
  */
 
 var APP_TITLE = 'دفتري';
@@ -144,7 +145,9 @@ function api_apply(json) {
       try { if (apply_(st, op)) applied++; } catch (e) { console.warn('skipped a change: ' + e); }
     });
     write_(st);
-    return JSON.stringify({ ok: true, applied: applied, invalid: badCount_(st) });
+    var out = { ok: true, applied: applied, invalid: badCount_(st) };
+    if (st.archive) out.archive = st.archive;
+    return JSON.stringify(out);
   });
 }
 
@@ -173,11 +176,24 @@ function apply_(st, op) {
       return true;
     case 'profile':
       if (op.p && typeof op.p === 'object') { st.profile = op.p; return true; }
-      // No profile means starting over: clear everything.
+      // No profile means starting over. Keep everything in an archive copy first, then clear.
+      if (!st.archive && hasData_(st)) st.archive = archive_();
       st.profile = null; st.txs = []; st.badTx = []; st.debts = {}; st.badDebts = []; st.plan = {}; st.badPlan = []; st.tombs = {};
       return true;
   }
   return false;
+}
+
+function hasData_(st) {
+  return !!(st.profile || st.txs.length || st.badTx.length || Object.keys(st.debts).length || st.badDebts.length || Object.keys(st.plan).length || st.badPlan.length);
+}
+
+/** A full copy of this file, as it is before the wipe. Throws if it can't be made, so the wipe is skipped and nothing is lost. */
+function archive_() {
+  var ss = SpreadsheetApp.getActive();
+  var name = APP_TITLE + ' — أرشيف ' + Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm');
+  var copy = ss.copy(name);
+  return { name: name, url: copy.getUrl() };
 }
 
 function opTx_(st, ym, id, tx) {

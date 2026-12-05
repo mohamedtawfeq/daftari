@@ -185,7 +185,7 @@ export function Profile() {
             <input ref={fileRef} id="pf-import" type="file" accept=".json,application/json" hidden onChange={onFile} />
             {confirm ? (
               <div className="row row-confirm">
-                <span>{confirm === 'import' ? 'نبدّل كل بياناتك بالنسخة الاحتياطية؟' : 'نمسح كل البيانات ونبدأ من الصفر؟ ما تگدر ترجعها إلا من نسخة احتياطية.'}</span>
+                <span>{confirm === 'import' ? 'نبدّل كل بياناتك بالنسخة الاحتياطية؟' : (isGoogle() ? 'نبدأ دفتر جديد من الصفر؟ كل بياناتك الحالية تنحفظ بملف شيت أرشيف بـ Google Drive قبل المسح.' : 'نمسح كل البيانات ونبدأ من الصفر؟ ما تگدر ترجعها إلا من نسخة احتياطية.')}</span>
                 <Btn kind="danger" size="sm" onClick={() => { if (confirm === 'import') { replaceAll(pending); toast('رجعنا النسخة الاحتياطية'); } else app.startFresh(); setConfirm(null); setPending(null); }}>{confirm === 'import' ? 'إي، بدّلها' : 'إي، امسح'}</Btn>
                 <Btn kind="ghost" size="sm" onClick={() => { setConfirm(null); setPending(null); }}>لا</Btn>
               </div>
