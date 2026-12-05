@@ -20,7 +20,9 @@ GitHub (هذا الريبو)                 Google Apps Script (مربوط بش
 | المفتاح | شنو |
 |---|---|
 | `GITHUB_TOKEN` | مفتاح GitHub للقراءة فقط على ريبو daftari (Contents: Read-only). بدونه يشتغل التطبيق من نسخة Index المحفوظة بـ Apps Script. |
-| `ANTHROPIC_API_KEY` | اختياري: يشغّل محادثة المستشار. |
+| `GEMINI_API_KEY` | اختياري ومجاني: مفتاح من aistudio.google.com/apikey يشغّل محادثة المستشار. |
+| `GEMINI_MODEL` | اختياري: غيّر الموديل (الافتراضي `gemini-flash-latest`، مثلاً `gemini-flash-lite-latest` إذا خلص الحد المجاني). |
+| `ANTHROPIC_API_KEY` | بديل مدفوع لـ Claude (Gemini يتقدم إذا الاثنين موجودين). |
 
 ## التطوير
 

@@ -129,7 +129,7 @@ function AiAdvisor() {
         <span className="ai-badge"><Icon name="spark" size={20} /></span>
         <div><h2>المستشار الذكي</h2><p>يقرا أرقامك ويحللها ويقترح خطوات. علّمه عنك بالملاحظات حتى تصير نصايحه على مقاسك.</p></div>
       </div>
-      {sample === null ? <p className="hint">{err || (isGoogle() ? 'المحادثة تحتاج مفتاح Claude يتضاف مرة وحدة بإعدادات Apps Script (اختياري). التحليل التلقائي فوق يشتغل دائماً.' : 'المستشار الذكي يشتغل لما تفتح دفتري داخل Claude. التحليل التلقائي فوق يشتغل دائماً.')}</p> : (
+      {sample === null ? <p className="hint">{err || (isGoogle() ? 'المحادثة تحتاج مفتاح Gemini المجاني (من aistudio.google.com/apikey) يتضاف مرة وحدة بإعدادات Apps Script باسم GEMINI_API_KEY. التحليل التلقائي فوق يشتغل دائماً.' : 'المستشار الذكي يشتغل لما تفتح دفتري داخل Claude. التحليل التلقائي فوق يشتغل دائماً.')}</p> : (
         <>
           <div className="ai-actions">
             <Btn kind="primary" icon="spark" onClick={analyze} disabled={busy || sample === undefined}>{result ? 'حلل من جديد' : 'حلل شهري بالتفصيل'}</Btn>

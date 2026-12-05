@@ -209,5 +209,21 @@ ok(env.run('doGet').file === 'Index', 'bad token, nothing cached → bundled Ind
 env = makeEnv({ props: { GITHUB_TOKEN: 't' }, fetch: () => ({ code: 200, text: 'not the app' }) });
 ok(env.run('doGet').file === 'Index', 'a reply that is not the app is ignored');
 
+console.log('\n[15] free AI: Gemini');
+env = makeEnv({ props: { GEMINI_API_KEY: 'g' }, fetch: () => ({ code: 200, body: { candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: '{"a":' }, { text: '1}' }] }, finishReason: 'STOP' }] } }) });
+v = load(env);
+ok(v.meta.ai === true, 'Gemini key → AI on');
+const gOut = JSON.parse(env.run('api_ai', JSON.stringify({ input: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'c' }], json: true })));
+const gReq = env.calls.fetch[0], gBody = JSON.parse(gReq.o.payload);
+ok(gOut.text === '{"a":1}' && !gOut.truncated, 'answer joined, thoughts dropped');
+ok(/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-flash-latest:generateContent$/.test(gReq.url) && gReq.o.headers['x-goog-api-key'] === 'g', 'free model, key in header');
+ok(gBody.contents.map((c) => c.role).join() === 'user,model,user' && gBody.generationConfig.responseMimeType === 'application/json' && gBody.systemInstruction, 'roles mapped, JSON mode');
+env = makeEnv({ props: { GEMINI_API_KEY: 'g', ANTHROPIC_API_KEY: 'k' } , fetch: (url) => ({ code: 200, body: { candidates: [{ content: { parts: [{ text: 'x' }] }, finishReason: 'MAX_TOKENS' }] } }) });
+const both = JSON.parse(env.run('api_ai', JSON.stringify({ input: 'hi' })));
+ok(/generativelanguage/.test(env.calls.fetch[0].url) && both.truncated === true, 'both keys → Gemini first; truncation reported');
+const gErr = (code, body) => { const e = makeEnv({ props: { GEMINI_API_KEY: 'g' }, fetch: () => ({ code, body }) }); try { e.run('api_ai', JSON.stringify({ input: 'x' })); } catch (er) { return er.message; } return ''; };
+ok(gErr(429, { error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } }) === 'rate_limited', 'free quota used up → rate_limited');
+ok(gErr(400, { error: { status: 'INVALID_ARGUMENT', message: 'API key not valid' } }) === 'no_key', 'bad key → no_key');
+
 console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

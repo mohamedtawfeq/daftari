@@ -189,12 +189,12 @@ async function openGoogle(browser, env, opts = {}) {
   if (errors.length) console.log('  console:', [...new Set(errors)].filter((e) => !/ERR_FAILED/.test(e)).join('\n  '));
   await ctx.close();
 
-  console.log('\n[10] without a Claude key the chat explains how to add one');
+  console.log('\n[10] without an AI key the chat explains how to add one');
   const nokey = makeEnv({ ai: false });
   nokey.run('api_load');
   nokey.run('api_apply', JSON.stringify(seedOps(seed)));
   ({ ctx, page, errors } = await openGoogle(browser, nokey, { hash: 'advisor' }));
-  ok(await until(page, async () => /مفتاح Claude/.test(await page.locator('.ai').innerText())), 'hint: ' + (await page.locator('.ai .hint').innerText().catch(() => '')));
+  ok(await until(page, async () => /مفتاح Gemini المجاني/.test(await page.locator('.ai').innerText())), 'hint: ' + (await page.locator('.ai .hint').innerText().catch(() => '')));
   await ctx.close();
 
   await browser.close();
