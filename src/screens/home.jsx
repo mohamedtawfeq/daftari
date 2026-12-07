@@ -64,25 +64,31 @@ function DuaTitle() {
 function Hero() {
   const app = useApp();
   const { ctx, hide } = app;
-  const incLeft = ctx.stats[ctx.ym].incRem;
-  const owed = ctx.owedToMe + incLeft;
+  // Three levels of "how much do I have": spendable cash → plus savings → plus what others owe me.
+  const liquid = ctx.balance;
+  const saved = ctx.savingsIQD;
+  const owed = ctx.owedToMe + ctx.jamHeld;
+  const withSaved = liquid + saved;
+  const full = withSaved + owed;
+  const sgn = (v) => (v < 0 ? '−' : '');
   return (
     <div className="card hero span-5">
       <div className="hero-glow" aria-hidden="true" />
       <div className="hero-top">
-        <span className="lbl">الرصيد المتاح</span>
+        <span className="lbl">السيولة <small className="lbl-note">· فلوسك الدوّارة</small></span>
         <SyncBadge />
       </div>
-      <Ticker v={ctx.balance} hide={hide} size="hero" from0 sign={ctx.balance < 0 ? '−' : ''} />
-      {owed > 0 ? (
-        <div className="hero-plus">
-          <div className="hp-main"><span className="hp-lbl">لو قبضت كل اللي إلك</span><Amount v={Math.abs(ctx.balance + owed)} hide={hide} sign={ctx.balance + owed < 0 ? '−' : ''} /></div>
-          <div className="hp-parts">
-            {ctx.owedToMe > 0 ? <button type="button" className="hp-part" onClick={() => app.nav('debts')}><small>ديون تطلبها</small><b dir="ltr">{hide ? '•••' : '+' + fmt(ctx.owedToMe)}</b></button> : null}
-            {incLeft > 0 ? <button type="button" className="hp-part" onClick={() => app.nav('income')}><small>واردات ما قبضتها</small><b dir="ltr">{hide ? '•••' : '+' + fmt(incLeft)}</b></button> : null}
-          </div>
-        </div>
-      ) : null}
+      <Ticker v={liquid} hide={hide} size="hero" from0 sign={sgn(liquid)} />
+      <div className="hero-tiers">
+        <button type="button" className="ht" onClick={() => app.nav('savings')}>
+          <span className="ht-lbl">مع المدخرات<small>+{hide ? '•••' : fmt(saved)} حصالات</small></span>
+          <Amount v={Math.abs(withSaved)} hide={hide} sign={sgn(withSaved)} />
+        </button>
+        <button type="button" className="ht ht-full" onClick={() => app.nav('debts')}>
+          <span className="ht-lbl">ميزانيتك الكاملة<small>+{hide ? '•••' : fmt(owed)} تطلبها من الناس{ctx.jamHeld > 0 ? ' والجمعية' : ''}</small></span>
+          <Amount v={Math.abs(full)} hide={hide} sign={sgn(full)} />
+        </button>
+      </div>
       <div className="hero-sub">
         <span>صافي فلوسك</span>
         <Amount v={ctx.netWorth} hide={hide} size="sm" />

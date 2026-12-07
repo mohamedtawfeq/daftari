@@ -653,7 +653,7 @@ export function advisorContext(ctx) {
   lines.push('مصاريف صغيرة هذا الشهر: ' + s.smallCount + ' مصروف تحت 10 آلاف بمجموع ' + n(s.smallSum) + '.');
   lines.push('');
   ctx.jams.forEach((j) => lines.push('جمعية «' + (j.name || 'الجمعية') + '»: القسط ' + n(j.amount) + ' بالشهر، ' + j.N + ' أشهر من ' + j.start + ' إلى ' + j.end + '، دوره الشهر ' + j.turn + ' (' + j.turnYm + ') ويستلم ' + n(j.pot) + '، دفع ' + j.paidCount + ' وباقي ' + j.left + (j.received ? '، واستلم دوره' : '') + (j.src ? '، تنستقطع من راتب ' + srcName(ctx, j.src) : '') + '. الجمعية ادخار إجباري قبل دوره وتسديد بعده، مو مصروف.'));
-  lines.push('الرصيد المتاح: ' + n(ctx.balance) + '. الحصالات: ' + ctx.jars.map((j) => j.name + ' ' + (j.cur === 'USD' ? j.amt.toFixed(0) + '$' : n(j.amt))).join('، ') + ' (المجموع ' + n(ctx.savingsIQD) + ' د.ع).');
+  lines.push('السيولة (الرصيد المتاح للصرف، بدون المدخرات): ' + n(ctx.balance) + '. مع المدخرات: ' + n(ctx.balance + ctx.savingsIQD) + '. الميزانية الكاملة (مع المدخرات واللي يطلبه من الناس والجمعية): ' + n(ctx.balance + ctx.savingsIQD + ctx.owedToMe + ctx.jamHeld) + '. الحصالات: ' + ctx.jars.map((j) => j.name + ' ' + (j.cur === 'USD' ? j.amt.toFixed(0) + '$' : n(j.amt))).join('، ') + ' (المجموع ' + n(ctx.savingsIQD) + ' د.ع).');
   lines.push('ديون إله: ' + n(ctx.owedToMe) + '، ديون عليه: ' + n(ctx.iOwe) + '.');
   const fc = forecast(ctx);
   lines.push('توقع آخر الشهر: دخل ' + n(fc.projInc) + '، مصاريف ' + n(fc.projExp) + '، ادخار ' + n(fc.projSave) + '، الصافي ' + n(fc.projNet) + '.');
