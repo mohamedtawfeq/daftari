@@ -71,6 +71,9 @@ function Hero() {
   const withSaved = liquid + saved;
   const full = withSaved + owed;
   const sgn = (v) => (v < 0 ? '−' : '');
+  // This month only: income received minus what was spent. No savings, no debts, no جمعية.
+  const ms = ctx.stats[ctx.ym];
+  const left = ms.inc - ms.exp;
   return (
     <div className="card hero span-5">
       <div className="hero-glow" aria-hidden="true" />
@@ -80,6 +83,10 @@ function Hero() {
       </div>
       <Ticker v={liquid} hide={hide} size="hero" from0 sign={sgn(liquid)} />
       <div className="hero-tiers">
+        <button type="button" className={'ht ht-month' + (left < 0 ? ' is-neg' : '')} onClick={() => app.nav('activity')}>
+          <span className="ht-lbl">باقي من واردات الشهر<small>قبضت {hide ? '•••' : fmt(ms.inc)} · صرفت {hide ? '•••' : fmt(ms.exp)}</small></span>
+          <Amount v={Math.abs(left)} hide={hide} sign={sgn(left)} />
+        </button>
         <button type="button" className="ht" onClick={() => app.nav('savings')}>
           <span className="ht-lbl">مع المدخرات<small>{saved > 0 ? '+' + (hide ? '•••' : fmt(saved)) + ' بالحصالات' : 'ماكو مدخرات بعد'}</small></span>
           <Amount v={Math.abs(withSaved)} hide={hide} sign={sgn(withSaved)} />

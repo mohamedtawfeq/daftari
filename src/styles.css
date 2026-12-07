@@ -298,6 +298,8 @@ button.card { text-align: start; color: inherit; font: inherit; }
 .ht-lbl { display: grid; gap: 2px; color: var(--text-2); font-size: 13px; font-weight: 500; min-width: 0; }
 .ht-lbl small { color: var(--text-3, var(--text-2)); font-size: 11.5px; font-weight: 400; opacity: 0.85; }
 .ht .amt { font-weight: 800; white-space: nowrap; }
+.ht-month { background: rgba(255, 255, 255, 0.055); }
+.ht-month.is-neg .amt { color: var(--danger); }
 .ht-full { border-color: rgba(255, 122, 26, 0.28); }
 .ht-full .ht-lbl { color: var(--text); }
 .hero-plus { display: grid; gap: 8px; margin-top: 4px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line); }
