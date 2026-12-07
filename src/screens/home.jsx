@@ -81,11 +81,11 @@ function Hero() {
       <Ticker v={liquid} hide={hide} size="hero" from0 sign={sgn(liquid)} />
       <div className="hero-tiers">
         <button type="button" className="ht" onClick={() => app.nav('savings')}>
-          <span className="ht-lbl">مع المدخرات<small>+{hide ? '•••' : fmt(saved)} حصالات</small></span>
+          <span className="ht-lbl">مع المدخرات<small>{saved > 0 ? '+' + (hide ? '•••' : fmt(saved)) + ' بالحصالات' : 'ماكو مدخرات بعد'}</small></span>
           <Amount v={Math.abs(withSaved)} hide={hide} sign={sgn(withSaved)} />
         </button>
         <button type="button" className="ht ht-full" onClick={() => app.nav('debts')}>
-          <span className="ht-lbl">ميزانيتك الكاملة<small>+{hide ? '•••' : fmt(owed)} تطلبها من الناس{ctx.jamHeld > 0 ? ' والجمعية' : ''}</small></span>
+          <span className="ht-lbl">ميزانيتك الكاملة<small>{owed > 0 ? '+' + (hide ? '•••' : fmt(owed)) + ' تطلبها من الناس' + (ctx.jamHeld > 0 ? ' والجمعية' : '') : 'محد يطلبك شي هسه'}</small></span>
           <Amount v={Math.abs(full)} hide={hide} sign={sgn(full)} />
         </button>
       </div>
