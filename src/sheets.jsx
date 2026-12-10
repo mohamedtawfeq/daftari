@@ -66,6 +66,7 @@ export function AddSheet() {
   const [debtId, setDebtId] = useState('');
   const [person, setPerson] = useState('');
   const [due, setDue] = useState('');
+  const [oldDebt, setOldDebt] = useState(false); // an old debt: tracked, but its money moved before the app, so no cash effect
   const [note, setNote] = useState('');
   const [date, setDate] = useState(todayISO());
   const bodyRef = useRef(null);
@@ -86,6 +87,7 @@ export function AddSheet() {
     const ed = t && t.debt && (t.k === 'lend' || t.k === 'borrow') ? ctx.debtsMap[t.debt] : null;
     setPerson(ed ? ed.person || '' : '');
     setDue(ed ? ed.due || '' : '');
+    setOldDebt(!!(t && t.synthetic));
     setNote(t ? t.n || '' : preset.note || '');
     setDate(t ? t.d : todayISO());
   }, [open, cfg && cfg.n]);
@@ -140,6 +142,16 @@ export function AddSheet() {
         const who = person.trim();
         if (!who && !edit) { toast('اكتب اسم الشخص', { icon: 'alert', tone: 'warn' }); return; }
         const id = edit && edit.debt ? edit.debt : uid();
+        if (oldDebt) {
+          // Old debt: record who/how much only. No opening transaction, so today's cash stays as it is.
+          const prev = ctx.debtsMap[id] || {};
+          putDebt(id, Object.assign({}, prev, { person: who || prev.person, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: edit ? prev.created || date : date, note: note.trim() || '', old: true }));
+          if (edit && !edit.synthetic) putTx(edit.ym, edit.id, null);
+          toast(edit ? 'انحفظ التعديل' : 'انسجل دين ' + (who || prev.person) + ' القديم، وما تغيّر رصيدك', { icon: 'debts' });
+          close();
+          return;
+        }
+        if (edit && edit.synthetic) { toast('هذا دين قديم، خليه «دين قديم» أو امسحه وسجله من جديد', { icon: 'alert', tone: 'warn' }); return; }
         if (!edit) putDebt(id, { person: who, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: date, note: note.trim() || '' });
         else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value, person: who || ctx.debtsMap[id].person, dir: mode === 'lend' ? 'owed' : 'owe', due: due || '', note: note.trim() || '' }));
         tx = Object.assign({ k: mode === 'lend' ? 'lend' : 'borrow', c: 'IQD', debt: id }, base);
@@ -168,6 +180,13 @@ export function AddSheet() {
 
   function remove() {
     if (!edit) return;
+    if (edit.synthetic) {
+      const prev = ctx.debtsMap[edit.debt];
+      putDebt(edit.debt, null);
+      toast('انحذف الدين', { icon: 'trash', action: 'تراجع', run: () => putDebt(edit.debt, prev) });
+      close();
+      return;
+    }
     putTx(edit.ym, edit.id, null);
     const old = Object.assign({}, edit);
     delete old.id; delete old.ym;
@@ -247,6 +266,12 @@ export function AddSheet() {
                 <label className="field" htmlFor="add-due"><span className="field-label">موعد التسديد</span><span className="field-box"><input id="add-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></span></label>
               </div>
             )}
+            {mode !== 'repay' ? (
+              <div className="row-inline old-debt">
+                <span>دين قديم<small>{oldDebt ? 'ينسجل بس للتذكير، وما يغيّر رصيدك هسه' : (mode === 'lend' ? 'المبلغ ينقص من رصيدك' : 'المبلغ ينضاف لرصيدك')}</small></span>
+                <Toggle on={oldDebt} onChange={setOldDebt} label="دين قديم ما يأثر على الرصيد" />
+              </div>
+            ) : null}
           </>
         ) : null}
 

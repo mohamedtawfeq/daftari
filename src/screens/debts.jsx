@@ -75,7 +75,7 @@ export function Debts() {
                 </span>
               </div>
               <Bar v={d.paid} max={d.amount || 1} thin tone={d.dir === 'owe' ? 'acc' : 'pos'} label="المسدد" />
-              <p className="hint">{d.monthly ? 'قسط ' + fmt(d.monthly) + ' بالشهر · ' : ''}{d.dir === 'owe' ? 'سددت ' : 'رجّع '}{hide ? '•••' : fmt(d.paid)} من {hide ? '•••' : fmt(d.amount)}{d.created ? ' · من ' + shortDate(d.created) : ''}{d.note ? ' · ' + d.note : ''}</p>
+              <p className="hint">{d.monthly ? 'قسط ' + fmt(d.monthly) + ' بالشهر · ' : ''}{d.dir === 'owe' ? 'سددت ' : 'رجّع '}{hide ? '•••' : fmt(d.paid)} من {hide ? '•••' : fmt(d.amount)}{d.created ? ' · من ' + shortDate(d.created) : ''}{d.old ? ' · دين قديم' : ''}{d.note ? ' · ' + d.note : ''}</p>
               {(hist[d.id] || []).length ? (
                 <div className="debt-hist">
                   <button type="button" className="link debt-hist-toggle" aria-expanded={!!open[d.id]} onClick={() => setOpen(Object.assign({}, open, { [d.id]: !open[d.id] }))}>
@@ -85,7 +85,9 @@ export function Debts() {
                 </div>
               ) : null}
               {(() => {
-                const first = (hist[d.id] || []).filter((t) => t.k === 'lend' || t.k === 'borrow').slice(-1)[0];
+                const first = (hist[d.id] || []).filter((t) => t.k === 'lend' || t.k === 'borrow').slice(-1)[0]
+                  // old debts have no opening transaction: edit the debt itself
+                  || { synthetic: true, k: d.dir === 'owe' ? 'borrow' : 'lend', debt: d.id, a: d.amount, c: 'IQD', d: d.created || todayISO(), n: d.note || '' };
                 return first ? (
                   <div className="debt-edit">
                     <Btn size="sm" kind="ghost" icon="edit" onClick={() => app.openTx(first)}>عدّل الدين</Btn>
