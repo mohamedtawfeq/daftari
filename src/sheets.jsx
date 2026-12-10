@@ -83,8 +83,9 @@ export function AddSheet() {
     setJarDir(t && t.k === 'unsave' ? 'out' : preset.dir || 'in');
     setMode(t ? (t.k === 'repay' ? 'repay' : t.k === 'borrow' ? 'borrow' : 'lend') : preset.mode || 'lend');
     setDebtId(t && t.debt ? t.debt : preset.debt || (openDebts[0] && openDebts[0].id) || '');
-    setPerson('');
-    setDue('');
+    const ed = t && t.debt && (t.k === 'lend' || t.k === 'borrow') ? ctx.debtsMap[t.debt] : null;
+    setPerson(ed ? ed.person || '' : '');
+    setDue(ed ? ed.due || '' : '');
     setNote(t ? t.n || '' : preset.note || '');
     setDate(t ? t.d : todayISO());
   }, [open, cfg && cfg.n]);
@@ -140,7 +141,7 @@ export function AddSheet() {
         if (!who && !edit) { toast('اكتب اسم الشخص', { icon: 'alert', tone: 'warn' }); return; }
         const id = edit && edit.debt ? edit.debt : uid();
         if (!edit) putDebt(id, { person: who, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: date, note: note.trim() || '' });
-        else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value }));
+        else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value, person: who || ctx.debtsMap[id].person, dir: mode === 'lend' ? 'owed' : 'owe', due: due || '', note: note.trim() || '' }));
         tx = Object.assign({ k: mode === 'lend' ? 'lend' : 'borrow', c: 'IQD', debt: id }, base);
       }
     }
@@ -190,7 +191,7 @@ export function AddSheet() {
   );
 
   return (
-    <Sheet open={open} onClose={close} title={edit ? (type === 'jam' ? (edit.k === 'jamin' ? 'استلام الجمعية' : 'قسط الجمعية') : 'تعديل الحركة') : 'إضافة'} className="add-sheet"
+    <Sheet open={open} onClose={close} title={edit ? (type === 'debt' && mode !== 'repay' ? 'تعديل الدين' : type === 'jam' ? (edit.k === 'jamin' ? 'استلام الجمعية' : 'قسط الجمعية') : 'تعديل الحركة') : 'إضافة'} className="add-sheet"
       footer={
         <div className="add-foot">
           {edit ? <Btn kind="danger" icon="trash" onClick={remove}>احذف</Btn> : null}
@@ -232,19 +233,20 @@ export function AddSheet() {
         ) : null}
         {type === 'debt' ? (
           <>
-            {!edit ? <Seg size="sm" label="نوع الدين" options={[{ value: 'lend', label: 'انطيت' }, { value: 'borrow', label: 'أخذت' }, { value: 'repay', label: 'تسديد' }]} value={mode} onChange={setMode} /> : null}
+            {!edit ? <Seg size="sm" label="نوع الدين" options={[{ value: 'lend', label: 'انطيت' }, { value: 'borrow', label: 'أخذت' }, { value: 'repay', label: 'تسديد' }]} value={mode} onChange={setMode} />
+              : mode !== 'repay' ? <Seg size="sm" label="اتجاه الدين" options={[{ value: 'lend', label: 'انطيت (إلي)' }, { value: 'borrow', label: 'أخذت (عليّ)' }]} value={mode} onChange={setMode} /> : null}
             {mode === 'repay' ? (
               openDebts.length ? (
                 <div className="chips-scroll" role="radiogroup" aria-label="الدين">
                   {openDebts.map((d) => <Chip key={d.id} role="radio" icon={d.dir === 'owe' ? 'arrow-out' : 'arrow-in'} active={debtId === d.id} onClick={() => setDebtId(d.id)}>{d.person + ' · ' + compact(d.left)}</Chip>)}
                 </div>
               ) : <p className="hint">ما عندك ديون مفتوحة.</p>
-            ) : !edit ? (
+            ) : (
               <div className="two">
                 <TextField id="add-person" label={mode === 'lend' ? 'لمنو انطيت؟' : 'منو انطاك؟'} value={person} onChange={setPerson} placeholder="الاسم" maxLength={40} />
                 <label className="field" htmlFor="add-due"><span className="field-label">موعد التسديد</span><span className="field-box"><input id="add-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} /></span></label>
               </div>
-            ) : null}
+            )}
           </>
         ) : null}
 

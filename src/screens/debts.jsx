@@ -84,6 +84,14 @@ export function Debts() {
                   {open[d.id] ? <div className="list" role="list">{hist[d.id].map((t) => <TxRow key={t.id} t={t} />)}</div> : null}
                 </div>
               ) : null}
+              {(() => {
+                const first = (hist[d.id] || []).filter((t) => t.k === 'lend' || t.k === 'borrow').slice(-1)[0];
+                return first ? (
+                  <div className="debt-edit">
+                    <Btn size="sm" kind="ghost" icon="edit" onClick={() => app.openTx(first)}>عدّل الدين</Btn>
+                  </div>
+                ) : null;
+              })()}
               {d.left > 0 ? (
                 <div className="debt-actions">
                   <Btn size="sm" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.monthly ? Math.min(d.monthly, d.left) : undefined })}>سجّل دفعة</Btn>
