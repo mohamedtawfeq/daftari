@@ -70,8 +70,8 @@ export function Debts() {
         {tab === 'arc' ? (
           <div className="card span-12 debt-arc">
             <div className="arc-row">
-              <div><span className="lbl">إلي (انطيتهم)</span><b>{plural(arcSum('owed').length, 'دين', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + (d.amount || 0), 0))} · رجعوا {M(arcSum('owed').reduce((a, d) => a + d.paid, 0))}</small></div>
-              <div><span className="lbl">عليّ (أخذت)</span><b>{plural(arcSum('owe').length, 'دين', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + (d.amount || 0), 0))} · سددت {M(arcSum('owe').reduce((a, d) => a + d.paid, 0))}</small></div>
+              <div><span className="lbl">إلي (انطيتهم)</span><b>{plural(arcSum('owed').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + (d.amount || 0), 0))} · رجعوا {M(arcSum('owed').reduce((a, d) => a + d.paid, 0))}</small></div>
+              <div><span className="lbl">عليّ (أخذت)</span><b>{plural(arcSum('owe').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + (d.amount || 0), 0))} · سددت {M(arcSum('owe').reduce((a, d) => a + d.paid, 0))}</small></div>
             </div>
             <div className="chips-row">
               {[['all', 'الكل'], ['owed', 'إلي'], ['owe', 'عليّ']].map(([v, l]) => <Chip key={v} small active={arcDir === v} onClick={() => setArcDir(v)}>{l}</Chip>)}
