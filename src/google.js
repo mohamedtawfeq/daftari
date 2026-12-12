@@ -104,7 +104,7 @@ async function flush() {
     // A server-side error (not a dropped connection) won't fix itself by waiting: say so once.
     const msg = String((e && e.message) || e || '');
     if (fails === 2 && msg && !/network|NetworkError|Failed to fetch|timeout|انقطع/i.test(msg)) {
-      toast('ما گدرنا نحفظ بالشيت: ' + msg.slice(0, 120), { icon: 'alert', tone: 'warn', ms: 9000 });
+      toast(/إذن|permission/i.test(msg) ? 'Google رافض الحفظ بالشيت. غالباً مساحة تخزين حسابك بـ Google مليانة: فضّي مساحة من one.google.com/storage' : 'ما گدرنا نحفظ بالشيت: ' + msg.slice(0, 120), { icon: 'alert', tone: 'warn', ms: 12000 });
     }
     schedule(Math.min(30000, 1000 * Math.pow(2, Math.min(fails, 5))));
   }
