@@ -423,7 +423,9 @@ function write_(st) {
 
   putTable_(ss.getSheetByName(TAB.sys), SYS_HEAD.length, sysRows_(st), st.raw.sys, SYS_FORMATS, null);
 
-  writeSummary_(ss.getSheetByName(TAB.sum), st, rate, L);
+  // The summary is derived from the rows above, so a failure here must never lose the save itself.
+  try { SpreadsheetApp.flush(); } catch (e) { console.error('flush before summary: ' + e); throw e; }
+  try { writeSummary_(ss.getSheetByName(TAB.sum), st, rate, L); } catch (e) { console.error('summary skipped: ' + e); }
 }
 
 var TX_FORMATS = [[C.d, 'yyyy-mm-dd'], [C.t, '@'], [C.k, '@'], [C.item, '@'], [C.a, '#,##0'], [C.c, '@'], [C.r, '#,##0'], [C.iqd, '#,##0'], [C.n, '@'], [C.id, '@'], [C.x, '@']];
