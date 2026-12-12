@@ -12,7 +12,6 @@ export function Debts() {
   const app = useApp();
   const { ctx, hide } = app;
   const [tab, setTab] = useState('owed');
-  const [showClosed, setShowClosed] = useState(false);
   const [open, setOpen] = useState({});
   // Every movement on each debt: the loan itself and each repayment, newest first.
   const hist = useMemo(() => {
@@ -23,11 +22,11 @@ export function Debts() {
   }, [ctx]);
   const [arcDir, setArcDir] = useState('all');
   const dirOf = (d) => (d.dir === 'owe' ? 'owe' : 'owed');
-  // Archive: every debt ever, both directions, newest first (by its latest movement).
+  // Archive: only settled debts (fully repaid / received), both directions, newest settlement first.
   const lastMove = (d) => ((hist[d.id] || [])[0] || {}).d || d.created || '';
-  const archive = ctx.debts.filter((d) => arcDir === 'all' || dirOf(d) === arcDir).sort((a, b) => lastMove(b).localeCompare(lastMove(a)));
-  const arcSum = (dir, closed) => ctx.debts.filter((d) => dirOf(d) === dir && (closed ? d.left <= 0 : true));
-  const list = tab === 'arc' ? archive : ctx.debts.filter((d) => dirOf(d) === tab && (showClosed || d.left > 0));
+  const archive = ctx.debts.filter((d) => d.left <= 0 && (arcDir === 'all' || dirOf(d) === arcDir)).sort((a, b) => lastMove(b).localeCompare(lastMove(a)));
+  const arcSum = (dir) => ctx.debts.filter((d) => dirOf(d) === dir && d.left <= 0);
+  const list = tab === 'arc' ? archive : ctx.debts.filter((d) => dirOf(d) === tab && d.left > 0);
   const closedCount = tab === 'arc' ? 0 : ctx.debts.filter((d) => dirOf(d) === tab && d.left <= 0).length;
   const net = ctx.owedToMe - ctx.iOwe;
   // كلشي على كلشي: cash + savings + what sits in the جمعية + what people owe you; then less what you owe.
@@ -70,13 +69,13 @@ export function Debts() {
         {tab === 'arc' ? (
           <div className="card span-12 debt-arc">
             <div className="arc-row">
-              <div><span className="lbl">إلي (انطيتهم)</span><b>{plural(arcSum('owed').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + (d.amount || 0), 0))} · رجعوا {M(arcSum('owed').reduce((a, d) => a + d.paid, 0))}</small></div>
-              <div><span className="lbl">عليّ (أخذت)</span><b>{plural(arcSum('owe').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + (d.amount || 0), 0))} · سددت {M(arcSum('owe').reduce((a, d) => a + d.paid, 0))}</small></div>
+              <div><span className="lbl">إلي · رجعوها</span><b>{plural(arcSum('owed').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + d.paid, 0))} د.ع</small></div>
+              <div><span className="lbl">عليّ · سددتها</span><b>{plural(arcSum('owe').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + d.paid, 0))} د.ع</small></div>
             </div>
             <div className="chips-row">
               {[['all', 'الكل'], ['owed', 'إلي'], ['owe', 'عليّ']].map(([v, l]) => <Chip key={v} small active={arcDir === v} onClick={() => setArcDir(v)}>{l}</Chip>)}
             </div>
-            <p className="hint">كل الديون اللي سجلتها، المفتوحة والمسددة، من الأحدث للأقدم. افتح «الحركات» بأي دين حتى تشوف كل دفعة وتاريخها.</p>
+            <p className="hint">هنا بس الديون اللي خلصت: اللي رجّعوها إلك واللي سددتها، من الأحدث للأقدم. الديون المفتوحة تبقى بـ «إلي» و«عليّ».</p>
           </div>
         ) : null}
         {list.map((d) => {
@@ -130,11 +129,11 @@ export function Debts() {
         {!list.length ? (
           <div className="card span-12 empty-card">
             <Icon name="debts" size={26} />
-            <b>{tab === 'arc' ? 'ماكو ديون بالأرشيف بعد' : tab === 'owe' ? 'ما عليك ديون مفتوحة' : 'محد يطلبك هسه'}</b>
-            <span>{tab === 'arc' ? 'أي دين تسجله يبقى هنا حتى بعد ما يتسدد.' : tab === 'owe' ? 'إذا استلفت أو اشتريت شي بالأقساط سجله هنا حتى نذكرك بموعده.' : 'إذا انطيت أحد سلفة سجلها هنا، ما تنحسب مصروف.'}</span>
+            <b>{tab === 'arc' ? 'ماكو ديون مسددة بعد' : tab === 'owe' ? 'ما عليك ديون مفتوحة' : 'محد يطلبك هسه'}</b>
+            <span>{tab === 'arc' ? 'أول ما يتسدد أي دين بالكامل، ينتقل هنا.' : tab === 'owe' ? 'إذا استلفت أو اشتريت شي بالأقساط سجله هنا حتى نذكرك بموعده.' : 'إذا انطيت أحد سلفة سجلها هنا، ما تنحسب مصروف.'}</span>
           </div>
         ) : null}
-        {closedCount ? <button type="button" className="link span-12 center" onClick={() => setShowClosed(!showClosed)}>{showClosed ? 'اخفِ المسددة' : 'اعرض المسددة (' + digits(String(closedCount)) + ')'}</button> : null}
+        {closedCount ? <button type="button" className="link span-12 center" onClick={() => setTab('arc')}>{'المسددة بالأرشيف (' + digits(String(closedCount)) + ')'}</button> : null}
       </div>
     </div>
   );
