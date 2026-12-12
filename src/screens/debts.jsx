@@ -96,7 +96,8 @@ export function Debts() {
               })()}
               {d.left > 0 ? (
                 <div className="debt-actions">
-                  <Btn size="sm" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.monthly ? Math.min(d.monthly, d.left) : undefined })}>سجّل دفعة</Btn>
+                  <Btn size="sm" kind="primary" icon="check" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.left, note: d.dir === 'owe' ? 'سددت الدين كله' : 'رجّعلي الدين كله' })}>{d.dir === 'owe' ? 'سددته كله' : 'رجّعلي كله'}</Btn>
+                  <Btn size="sm" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.monthly ? Math.min(d.monthly, d.left) : undefined })}>{d.dir === 'owe' ? 'سددت دفعة' : 'رجّعلي دفعة'}</Btn>
                   {d.dir !== 'owe' ? (
                     <>
                       <a className="btn btn-ghost btn-sm" href={'https://wa.me/?text=' + encodeURIComponent(remind(d))} target="_blank" rel="noopener noreferrer"><Icon name="message" size={18} /><span>ذكّره بواتساب</span></a>
