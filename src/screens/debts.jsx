@@ -3,7 +3,7 @@
 const { createElement: h, Fragment, useState, useMemo } = React;
 import { Icon } from '../icons.jsx';
 import { useApp } from '../appctx.js';
-import { Amount, Btn, Bar, Seg, Avatar, toast, cx } from '../ui.jsx';
+import { Amount, Btn, Bar, Seg, Chip, Avatar, toast, cx } from '../ui.jsx';
 import { Header, DemoBanner } from '../shell.jsx';
 import { TxRow } from './common.jsx';
 import { fmt, digits, shortDate, todayISO, plural } from '../util.js';
@@ -21,8 +21,14 @@ export function Debts() {
     Object.values(m).forEach((l) => l.sort((a, b) => (b.d + (b.t || '')).localeCompare(a.d + (a.t || ''))));
     return m;
   }, [ctx]);
-  const list = ctx.debts.filter((d) => (d.dir === 'owe' ? 'owe' : 'owed') === tab && (showClosed || d.left > 0));
-  const closedCount = ctx.debts.filter((d) => (d.dir === 'owe' ? 'owe' : 'owed') === tab && d.left <= 0).length;
+  const [arcDir, setArcDir] = useState('all');
+  const dirOf = (d) => (d.dir === 'owe' ? 'owe' : 'owed');
+  // Archive: every debt ever, both directions, newest first (by its latest movement).
+  const lastMove = (d) => ((hist[d.id] || [])[0] || {}).d || d.created || '';
+  const archive = ctx.debts.filter((d) => arcDir === 'all' || dirOf(d) === arcDir).sort((a, b) => lastMove(b).localeCompare(lastMove(a)));
+  const arcSum = (dir, closed) => ctx.debts.filter((d) => dirOf(d) === dir && (closed ? d.left <= 0 : true));
+  const list = tab === 'arc' ? archive : ctx.debts.filter((d) => dirOf(d) === tab && (showClosed || d.left > 0));
+  const closedCount = tab === 'arc' ? 0 : ctx.debts.filter((d) => dirOf(d) === tab && d.left <= 0).length;
   const net = ctx.owedToMe - ctx.iOwe;
   // كلشي على كلشي: cash + savings + what sits in the جمعية + what people owe you; then less what you owe.
   const gross = ctx.balance + ctx.savingsIQD + ctx.jamHeld + ctx.owedToMe;
@@ -57,10 +63,22 @@ export function Debts() {
           </div>
           <p className="hint debt-why">الديون ما تنحسب وارد ولا مصروف. اللي تنطيه ينقص من رصيدك المتاح ويرجع لما يتسدد، واللي تاخذه يزيد الرصيد لحد ما ترجعه. والقسط الشهري ينحسب من التزامات الشهر ومن «تكدر تصرف باليوم».</p>
           <div className="debt-ctl">
-            <Seg label="الاتجاه" options={[{ value: 'owed', label: 'إلي' }, { value: 'owe', label: 'عليّ' }]} value={tab} onChange={setTab} />
+            <Seg label="الاتجاه" options={[{ value: 'owed', label: 'إلي' }, { value: 'owe', label: 'عليّ' }, { value: 'arc', label: 'الأرشيف' }]} value={tab} onChange={setTab} />
             <Btn kind="primary" icon="plus" onClick={() => app.openAdd({ type: 'debt', mode: tab === 'owe' ? 'borrow' : 'lend' })}>دين جديد</Btn>
           </div>
         </div>
+        {tab === 'arc' ? (
+          <div className="card span-12 debt-arc">
+            <div className="arc-row">
+              <div><span className="lbl">إلي (انطيتهم)</span><b>{plural(arcSum('owed').length, 'دين', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + (d.amount || 0), 0))} · رجعوا {M(arcSum('owed').reduce((a, d) => a + d.paid, 0))}</small></div>
+              <div><span className="lbl">عليّ (أخذت)</span><b>{plural(arcSum('owe').length, 'دين', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + (d.amount || 0), 0))} · سددت {M(arcSum('owe').reduce((a, d) => a + d.paid, 0))}</small></div>
+            </div>
+            <div className="chips-row">
+              {[['all', 'الكل'], ['owed', 'إلي'], ['owe', 'عليّ']].map(([v, l]) => <Chip key={v} small active={arcDir === v} onClick={() => setArcDir(v)}>{l}</Chip>)}
+            </div>
+            <p className="hint">كل الديون اللي سجلتها، المفتوحة والمسددة، من الأحدث للأقدم. افتح «الحركات» بأي دين حتى تشوف كل دفعة وتاريخها.</p>
+          </div>
+        ) : null}
         {list.map((d) => {
           const days = d.due ? Math.round((Date.parse(d.due) - Date.parse(todayISO())) / 864e5) : null;
           const late = days != null && days < 0 && d.left > 0;
@@ -71,7 +89,7 @@ export function Debts() {
                 <span className="debt-who"><b>{d.person}</b><small className={late ? 'acc' : ''}>{d.dir === 'owe' ? 'يطلبني' : 'أطلبه'}{d.due ? ' · ' + (late ? 'متأخر ' + plural(-days, 'يوم', 'يومين', 'أيام', 'يوم') : 'موعده ' + shortDate(d.due)) : ' · بدون موعد'}</small></span>
                 <span className="debt-left">
                   <Amount v={d.left} hide={hide} tone={d.left <= 0 ? null : d.dir === 'owe' ? 'acc' : 'pos'} />
-                  <small>{d.left <= 0 ? 'تسدد بالكامل' : 'باقي'}</small>
+                  <small>{d.left <= 0 ? 'تسدد بالكامل' + ((hist[d.id] || [])[0] ? ' · ' + shortDate(hist[d.id][0].d) : '') : 'باقي'}</small>
                 </span>
               </div>
               <Bar v={d.paid} max={d.amount || 1} thin tone={d.dir === 'owe' ? 'acc' : 'pos'} label="المسدد" />
@@ -112,8 +130,8 @@ export function Debts() {
         {!list.length ? (
           <div className="card span-12 empty-card">
             <Icon name="debts" size={26} />
-            <b>{tab === 'owe' ? 'ما عليك ديون مفتوحة' : 'محد يطلبك هسه'}</b>
-            <span>{tab === 'owe' ? 'إذا استلفت أو اشتريت شي بالأقساط سجله هنا حتى نذكرك بموعده.' : 'إذا انطيت أحد سلفة سجلها هنا، ما تنحسب مصروف.'}</span>
+            <b>{tab === 'arc' ? 'ماكو ديون بالأرشيف بعد' : tab === 'owe' ? 'ما عليك ديون مفتوحة' : 'محد يطلبك هسه'}</b>
+            <span>{tab === 'arc' ? 'أي دين تسجله يبقى هنا حتى بعد ما يتسدد.' : tab === 'owe' ? 'إذا استلفت أو اشتريت شي بالأقساط سجله هنا حتى نذكرك بموعده.' : 'إذا انطيت أحد سلفة سجلها هنا، ما تنحسب مصروف.'}</span>
           </div>
         ) : null}
         {closedCount ? <button type="button" className="link span-12 center" onClick={() => setShowClosed(!showClosed)}>{showClosed ? 'اخفِ المسددة' : 'اعرض المسددة (' + digits(String(closedCount)) + ')'}</button> : null}
