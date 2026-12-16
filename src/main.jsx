@@ -12,6 +12,8 @@ import { Sidebar, TabBar, NAV, Ambient } from './shell.jsx';
 import { AddSheet, AlertsSheet, EditSheet } from './sheets.jsx';
 import { PhotoSheet } from './photo.jsx';
 import { whenGoogleReady } from './google.js';
+import { startFirebase, isFirebase, firebaseAuth, onFirebaseAuth } from './firebase.js';
+import { Login } from './login.jsx';
 import { Onboarding } from './onboarding.jsx';
 import { Home } from './screens/home.jsx';
 import { Activity } from './screens/activity.jsx';
@@ -41,6 +43,7 @@ function Boot() {
 
 function App() {
   const st = useSyncExternalStore(subscribe, getState);
+  const fbAuth = useSyncExternalStore(onFirebaseAuth, firebaseAuth);
   const [route, setRoute] = useState(routeFromHash());
   const [params, setParams] = useState({});
   const [sheet, setSheet] = useState(null);
@@ -147,8 +150,9 @@ function App() {
   function closeSheet() { setSheet(null); }
   function startFresh() { setSheet(null); replaceAll({ profile: null, months: {}, debts: {} }); try { location.hash = 'home'; } catch (e) { /* ignore */ } }
 
+  if (isFirebase() && fbAuth.state === 'out') return <><Ambient /><Login /><ToastHost /></>;
   if (!st.ready) return <Boot />;
-  if (st.ready && (!st.profile || st.profile.onboarded === false)) return <><Ambient /><Onboarding /></>;
+  if (st.ready && (!st.profile || st.profile.onboarded === false)) return <><Ambient /><Onboarding /><ToastHost /></>;
   if (!ctx) return <Boot />;
 
   const app = { st, ctx, route, params, nav, sheet, openAdd, openTx, openEdit, openSheet, closeSheet, hide, setHide, alerts: alertList, seen, unseen, startFresh };
@@ -177,4 +181,4 @@ function App() {
 try { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } catch (e) { /* ignore */ }
 const root = document.getElementById('root');
 ReactDOM.createRoot(root).render(<App />);
-whenGoogleReady(init);
+if (!startFirebase(init)) whenGoogleReady(init);

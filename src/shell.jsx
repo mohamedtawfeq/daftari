@@ -6,6 +6,7 @@ import { useApp } from './appctx.js';
 import { IconBtn, Avatar, cx, Btn } from './ui.jsx';
 import { reduceMotion } from './util.js';
 import { isGoogle, googleStatus, onGoogleStatus } from './google.js';
+import { isFirebase, firebaseStatus, onFirebaseStatus } from './firebase.js';
 
 export const NAV = [
   { id: 'home', label: 'الرئيسية', icon: 'home', tab: true },
@@ -87,8 +88,19 @@ export function Sidebar() {
 export function SyncBadge() {
   const app = useApp();
   const g = React.useSyncExternalStore(onGoogleStatus, googleStatus);
+  const f = React.useSyncExternalStore(onFirebaseStatus, firebaseStatus);
   const mode = app.st.mode;
   const db = mode === 'db';
+  if (isFirebase()) {
+    const wait = f.status === 'offline';
+    const text = wait ? 'ينتظر الإنترنت حتى يحفظ' : f.status === 'saving' ? 'يحفظ…' : 'محفوظ بحسابك';
+    return (
+      <span className={cx('sync', wait ? 'sync-local' : 'sync-on', f.status === 'saving' && 'is-busy')} title={wait ? 'التغييرات محفوظة على الجهاز وتنرسل أول ما يرجع الإنترنت' : 'بياناتك محفوظة بحسابك وتتزامن بين أجهزتك'}>
+        <Icon name={wait ? 'wifi' : 'cloud'} size={15} />
+        {text}
+      </span>
+    );
+  }
   if (isGoogle()) {
     const wait = g.status === 'offline';
     const text = wait ? 'ينتظر الإنترنت حتى يحفظ' : g.status === 'saving' ? 'يحفظ بالشيت…' : g.status === 'loading' ? 'يجيب من الشيت…' : 'محفوظ بـ Google Sheets';

@@ -10,6 +10,7 @@ import { Rec } from './income.jsx';
 import { compare, forecast, plan, deficit, advice, health, records, catName, catIcon, catAvg, catProjection, untilDay, advisorContext, srcName } from '../calc.js';
 import { patchProfile } from '../store.js';
 import { isGoogle } from '../google.js';
+import { isFirebase } from '../firebase.js';
 import { fmt, digits, pct, ymName, ymLabel, ymAdd, compact, localizeText, plural, daysInMonth, ltr } from '../util.js';
 
 function Summary({ ym }) {
@@ -129,7 +130,7 @@ function AiAdvisor() {
         <span className="ai-badge"><Icon name="spark" size={20} /></span>
         <div><h2>المستشار الذكي</h2><p>يقرا أرقامك ويحللها ويقترح خطوات. علّمه عنك بالملاحظات حتى تصير نصايحه على مقاسك.</p></div>
       </div>
-      {sample === null ? <p className="hint">{err || (isGoogle() ? 'المحادثة تحتاج مفتاح Gemini المجاني (من aistudio.google.com/apikey) يتضاف مرة وحدة بإعدادات Apps Script باسم GEMINI_API_KEY. التحليل التلقائي فوق يشتغل دائماً.' : 'المستشار الذكي يشتغل لما تفتح دفتري داخل Claude. التحليل التلقائي فوق يشتغل دائماً.')}</p> : (
+      {sample === null ? <p className="hint">{err || (isFirebase() ? 'محادثة المستشار مو متوفرة بهذي النسخة بعد. التحليل التلقائي فوق يشتغل دائماً.' : isGoogle() ? 'المحادثة تحتاج مفتاح Gemini المجاني (من aistudio.google.com/apikey) يتضاف مرة وحدة بإعدادات Apps Script باسم GEMINI_API_KEY. التحليل التلقائي فوق يشتغل دائماً.' : 'المستشار الذكي يشتغل لما تفتح دفتري داخل Claude. التحليل التلقائي فوق يشتغل دائماً.')}</p> : (
         <>
           <div className="ai-actions">
             <Btn kind="primary" icon="spark" onClick={analyze} disabled={busy || sample === undefined}>{result ? 'حلل من جديد' : 'حلل شهري بالتفصيل'}</Btn>

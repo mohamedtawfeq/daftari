@@ -9,6 +9,7 @@ import { patchProfile, exportData, replaceAll } from '../store.js';
 import { records, txIQD, catName, srcName } from '../calc.js';
 import { PhotoButton } from '../photo.jsx';
 import { isGoogle, googleMeta } from '../google.js';
+import { isFirebase, firebaseAuth, signOut } from '../firebase.js';
 import { fmt, fmtUSD, digits, pct, ymLabel, todayISO, compact, plural, getDigits } from '../util.js';
 
 const KIND = { salary: 'راتب', business: 'شركتي', side: 'دخل جانبي' };
@@ -193,6 +194,13 @@ export function Profile() {
               <Row icon="trash" title="امسح كل البيانات" danger onClick={() => setConfirm('reset')} />
             )}
           </Group>
+
+          {isFirebase() ? (
+            <Group header="الحساب" footer="تسجيل الخروج يمسح نسخة الدفتر من هذا الجهاز بس. بياناتك تبقى محفوظة بحسابك.">
+              <Row icon="lock" title="مسجل دخول" sub={firebaseAuth().email} />
+              <Row icon="arrow-out" title="تسجيل الخروج" danger onClick={() => signOut()} />
+            </Group>
+          ) : null}
         </div>
       </div>
     </div>

@@ -1,6 +1,18 @@
 # دفتري
 
-تطبيق شخصي لإدارة الفلوس: الواردات (nomu و Fajr Group)، المصاريف، الادخار، الديون، الجمعية، ومستشار ذكي. يشتغل كتطبيق ويب على الموبايل، وكل البيانات تنحفظ بـ Google Sheet خاص.
+تطبيق شخصي لإدارة الفلوس: الواردات (nomu و Fajr Group)، المصاريف، الادخار، الديون، الجمعية، ومستشار ذكي. يشتغل كتطبيق ويب على الموبايل.
+
+## النسخة الجديدة: GitHub Pages + Firebase
+
+- الرابط: **https://mohamedtawfeq.github.io/daftari/** (يتضاف للشاشة الرئيسية كتطبيق).
+- الدخول بالإيميل وكلمة السر (Firebase Authentication). التسجيل الجديد مطفي من الكونسول، فمحد غير صاحب الحساب يدخل.
+- البيانات بـ Cloud Firestore (مشروع `daftari-4a62a`، خطة Spark المجانية) تحت `users/{uid}/ledger/profile`، `users/{uid}/ledger/debts`، `users/{uid}/months/{YYYY-MM}`. الـ Rules ما تسمح لأحد يقرا أو يكتب غير بيانات حسابه.
+- `docs/index.html` ينبني من `build.py` (نفس الواجهة، وضع Firebase). قيم `firebaseConfig` بـ `build.py` عامة وآمنة للنشر.
+- نقل البيانات من النسخة القديمة: من الشيت ← البروفايل ← «نسخة احتياطية (JSON)»، وبعدها بأول شاشة بالنسخة الجديدة ← «رجّع نسخة احتياطية».
+- نسخة احتياطية: البروفايل ← «نسخة احتياطية (JSON)» كل فترة (خطة Spark ما بيها نسخ تلقائي).
+- `docs/sheets.html?app=<id>` الباب القديم للنسخة اللي على Google Sheets.
+
+## النسخة القديمة: Google Apps Script + Google Sheets
 
 ## شلون يشتغل
 
@@ -27,9 +39,10 @@ GitHub (هذا الريبو)                 Google Apps Script (مربوط بش
 ## التطوير
 
 ```
-python3 build.py          # يبني out/ و dist/  (يحتاج bun)
+python3 build.py          # يبني out/ و dist/ و docs/index.html  (يحتاج bun)
 python3 build.py --dev    # بدون ضغط
 node test/gas_unit.js     # اختبارات السيرفر
+REACT_LIB=<folder> node test/firebase_e2e.js   # وضع Firebase (بدون إنترنت، Firebase وهمي)
 REACT_LIB=<folder with react UMD files> node test/flows.js   # اختبارات الواجهة (Playwright)
 ```
 

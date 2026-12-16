@@ -79,5 +79,65 @@ DIST = ROOT / 'dist'
 DIST.mkdir(exist_ok=True)
 for f in ('Index.html', 'Code.gs', 'AI.gs'):
     shutil.copy(GAS / f, DIST / f)
+# GitHub Pages copy (docs/index.html): the same app in Firebase mode. Sign-in and data go to the owner's Firebase
+# project «daftari» (Spark plan). This config is the public web-app config, safe to publish: access is guarded by the
+# Firestore rules (users/{uid}/… only) and sign-up is turned off in the console.
+FIREBASE = {
+    'apiKey': 'AIzaSyCLiZmOHdN1YRIxWKkqeiO182fWh5A2dBQ',
+    'authDomain': 'daftari-4a62a.firebaseapp.com',
+    'projectId': 'daftari-4a62a',
+    'storageBucket': 'daftari-4a62a.firebasestorage.app',
+    'messagingSenderId': '145295219381',
+    'appId': '1:145295219381:web:1d3a85af2a2e12d7653cfc',
+}
+FB_SDK = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-{}-compat.js'
+import json
+fb_scripts = ''.join(f'<script src="{FB_SDK.format(m)}"></script>\n' for m in ('app', 'auth', 'firestore'))
+pages = f'''<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتري</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="دفتري">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+html,body{{margin:0;padding:0;background:#000}}
+{css}
+</style>
+</head>
+<body>
+<div id="root" dir="rtl" lang="ar"></div>
+<script>
+// An old home-screen link (…/daftari/?app=<Apps Script id>) still lands here: remember the id on this device only,
+// so the first screen can link back to the Google Sheets version for a backup, and tidy the address.
+(function () {{
+  try {{
+    var q = new URLSearchParams(location.search), id = q.get('app') || '';
+    if (/^[A-Za-z0-9_-]{{20,120}}$/.test(id)) localStorage.setItem('daftari.oldApp', id);
+    if (q.has('app') || q.has('go')) history.replaceState(null, '', location.pathname + location.hash);
+  }} catch (e) {{}}
+}})();
+window.DAFTARI_FIREBASE = {json.dumps(FIREBASE)};
+</script>
+{fb_scripts}<script src="{REACT}" crossorigin="anonymous"></script>
+<script src="{REACT_DOM}" crossorigin="anonymous"></script>
+<script>
+{js}
+</script>
+</body>
+</html>
+'''
+(ROOT / 'docs' / 'index.html').write_text(pages)
 print('page', len(page.encode()) // 1024, 'KB  js', len(js.encode()) // 1024, 'KB  css', len(css.encode()) // 1024, 'KB')
 print('google', len(index.encode()) // 1024, 'KB')
+print('pages', len(pages.encode()) // 1024, 'KB')

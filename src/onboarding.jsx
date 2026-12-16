@@ -1,10 +1,11 @@
 /** @jsx h */
 /** @jsxFrag Fragment */
-const { createElement: h, Fragment, useState } = React;
+const { createElement: h, Fragment, useState, useRef } = React;
 import { Icon } from './icons.jsx';
 import { LOGO } from './logo.js';
-import { Btn, MoneyField, TextField, Slider, Seg, cx } from './ui.jsx';
-import { defaultProfile, setProfile } from './store.js';
+import { Btn, MoneyField, TextField, Slider, Seg, cx, toast } from './ui.jsx';
+import { defaultProfile, setProfile, replaceAll } from './store.js';
+import { isFirebase } from './firebase.js';
 import { digits, pct, parseNum, todayISO, fmt } from './util.js';
 
 export function Onboarding() {
@@ -44,6 +45,7 @@ export function Onboarding() {
             <TextField id="onb-name" label="اسمك" value={name} onChange={setName} placeholder="اسمك" autoFocus />
             <TextField id="onb-title" label="شنو تشتغل؟ (اختياري)" value={title} onChange={setTitle} placeholder="مثلاً صانع فيديو · مؤسس nomu" />
             <MoneyField id="onb-open" label="شكد فلوس بيدك هسه؟" value={opening} onChange={setOpening} hint="الكاش والحساب، بدون المدخرات. نبدأ الرصيد منه." />
+            {isFirebase() ? <Restore /> : null}
           </div>
         ) : null}
         {step === 1 ? (
@@ -75,6 +77,35 @@ export function Onboarding() {
           {step < 2 ? <Btn kind="primary" size="lg" onClick={() => setStep(step + 1)}>التالي</Btn> : <Btn kind="primary" size="lg" icon="check" onClick={finish}>ابدأ</Btn>}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Firebase mode: bring the ledger over from a backup file (e.g. exported from the old Google Sheets version). */
+function Restore() {
+  const ref = useRef(null);
+  const old = (() => { try { return localStorage.getItem('daftari.oldApp') || ''; } catch (e) { return ''; } })();
+  const onFile = (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      try {
+        const data = JSON.parse(String(rd.result));
+        if (!data || data.app !== 'daftari' || !data.profile) throw new Error('bad');
+        replaceAll({ profile: Object.assign({}, data.profile, { onboarded: true }), months: data.months || {}, debts: data.debts || {} });
+        toast('رجعنا بياناتك من النسخة الاحتياطية', { icon: 'check' });
+      } catch (x) { toast('هذا الملف مو نسخة احتياطية من دفتري.', { icon: 'alert', tone: 'warn' }); }
+    };
+    rd.readAsText(f);
+  };
+  return (
+    <div className="onb-restore">
+      <p className="hint">عندك بيانات بالنسخة القديمة (Google Sheets)؟ افتحها، ومن «البروفايل» ← «نسخة احتياطية (JSON)» نزّل الملف، وبعدها رجّعه هنا.</p>
+      {old ? <a href={'https://script.google.com/macros/s/' + old + '/exec'} target="_blank" rel="noopener">افتح النسخة القديمة</a> : null}
+      <Btn icon="upload" onClick={() => ref.current && ref.current.click()}>رجّع نسخة احتياطية</Btn>
+      <input ref={ref} id="onb-import" type="file" accept=".json,application/json" hidden onChange={onFile} />
     </div>
   );
 }

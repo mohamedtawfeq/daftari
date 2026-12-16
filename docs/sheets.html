@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتري</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="دفتري">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" sizes="180x180" href="https://mohamedtawfeq.github.io/daftari/apple-touch-icon.png">
+<link rel="apple-touch-icon-precomposed" sizes="180x180" href="https://mohamedtawfeq.github.io/daftari/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="180x180" href="https://mohamedtawfeq.github.io/daftari/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; font-family: -apple-system, system-ui, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; box-sizing: border-box; }
+  img { width: 96px; height: 96px; border-radius: 22px; }
+  p { color: #aaa; margin: 0; font-size: 15px; line-height: 1.6; }
+  a { color: #ff7a1a; }
+</style>
+</head>
+<body>
+<main>
+  <img src="apple-touch-icon.png" alt="">
+  <p id="msg">نفتح دفترك…</p>
+</main>
+<script>
+  // The old front door (Google Sheets version), kept at sheets.html?app=<id>. It carries the app icon for the home screen, then hands over to the owner's Apps Script web app.
+  // The deployment id comes from the link itself (?app=…), so nothing private is stored in this public repo.
+  // First visit (no &go=1): show how to add it to the home screen, and quietly add &go=1 to the address,
+  // so the saved home-screen icon opens the app straight away.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var id = q.get('app') || '';
+    var msg = document.getElementById('msg');
+    if (!/^[A-Za-z0-9_-]{20,120}$/.test(id)) { msg.innerHTML = 'افتح هذي الصفحة من رابط دفتري الكامل اللي بيه <b>?app=</b>'; return; }
+    var app = 'https://script.google.com/macros/s/' + id + '/exec';
+    // Only hand over when a person is looking: iOS loads the saved link in the background to read its icon,
+    // and if this page redirected right away it would read Google's page (no icon) instead and show a letter.
+    function go() { if (document.visibilityState === 'visible') setTimeout(function () { location.replace(app); }, 350); }
+    if (q.get('go') === '1' || navigator.standalone) { go(); document.addEventListener('visibilitychange', go); return; }
+    try { history.replaceState(null, '', location.pathname + '?app=' + encodeURIComponent(id) + '&go=1'); } catch (e) {}
+    msg.innerHTML = 'حتى تضيف دفتري للشاشة الرئيسية بهذا اللوكو:<br>دوس زر المشاركة <b>⬆︎</b> ← <b>إضافة إلى الشاشة الرئيسية</b>.<br><br><a href="' + app + '">افتح دفتري هسه</a>';
+  })();
+</script>
+</body>
+</html>

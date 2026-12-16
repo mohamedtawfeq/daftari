@@ -9,6 +9,6 @@ jobs:
       - name: Build
         run: python3 build.py
       - name: dist/ matches the source
-        run: git diff --exit-code -- dist/
+        run: git diff --exit-code -- dist/ docs/index.html
       - name: Backend tests (Code.gs against an in-memory sheet)
         run: node test/gas_unit.js
