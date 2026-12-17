@@ -27,8 +27,8 @@ export function Debts() {
   const archive = ctx.debts.filter((d) => d.left <= 0 && (arcDir === 'all' || dirOf(d) === arcDir)).sort((a, b) => lastMove(b).localeCompare(lastMove(a)));
   const arcSum = (dir) => ctx.debts.filter((d) => dirOf(d) === dir && d.left <= 0);
   const isoOpen = ctx.debts.filter((d) => d.isolated && d.left > 0);
-  const list = tab === 'arc' ? archive : isoOpen.concat(ctx.debts.filter((d) => !d.isolated && dirOf(d) === tab && d.left > 0));
-  const closedCount = tab === 'arc' ? 0 : ctx.debts.filter((d) => dirOf(d) === tab && d.left <= 0).length;
+  const list = tab === 'arc' ? archive : tab === 'iso' ? isoOpen : ctx.debts.filter((d) => !d.isolated && dirOf(d) === tab && d.left > 0);
+  const closedCount = tab === 'arc' ? 0 : ctx.debts.filter((d) => (tab === 'iso' ? d.isolated : !d.isolated && dirOf(d) === tab) && d.left <= 0).length;
   const net = ctx.owedToMe - ctx.iOwe;
   // كلشي على كلشي: cash + savings + what sits in the جمعية + what people owe you; then less what you owe.
   const gross = ctx.balance + ctx.savingsIQD + ctx.jamHeld + ctx.owedToMe;
@@ -63,8 +63,8 @@ export function Debts() {
           </div>
           <p className="hint debt-why">الديون ما تنحسب وارد ولا مصروف. اللي تنطيه ينقص من رصيدك المتاح ويرجع لما يتسدد، واللي تاخذه يزيد الرصيد لحد ما ترجعه. والقسط الشهري ينحسب من التزامات الشهر ومن «تكدر تصرف باليوم».</p>
           <div className="debt-ctl">
-            <Seg label="الاتجاه" options={[{ value: 'owed', label: 'إلي' }, { value: 'owe', label: 'عليّ' }, { value: 'arc', label: 'الأرشيف' }]} value={tab} onChange={setTab} />
-            <Btn kind="primary" icon="plus" onClick={() => app.openAdd({ type: 'debt', mode: tab === 'owe' ? 'borrow' : 'lend' })}>دين جديد</Btn>
+            <Seg label="الاتجاه" options={[{ value: 'owed', label: 'إلي' }, { value: 'owe', label: 'عليّ' }].concat(isoOpen.length ? [{ value: 'iso', label: 'المعزولة' }] : []).concat([{ value: 'arc', label: 'الأرشيف' }])} value={tab} onChange={setTab} />
+            <Btn kind="primary" icon="plus" onClick={() => app.openAdd({ type: 'debt', mode: tab === 'owe' || tab === 'iso' ? 'borrow' : 'lend', isolated: tab === 'iso' })}>دين جديد</Btn>
           </div>
         </div>
         {tab === 'arc' ? (
@@ -84,7 +84,7 @@ export function Debts() {
           const late = days != null && days < 0 && d.left > 0;
           return (
             <Fragment key={d.id}>
-            {d.isolated && tab !== 'arc' && d === isoOpen[0] ? (
+            {tab === 'iso' && d === isoOpen[0] ? (
               <div className="span-12 iso-head">
                 <b>ديون معزولة</b>
                 <span>ديون قديمة تسددها على راحتك. ما تنحسب بالمجاميع ولا بالتزامات الشهر، بس كل دفعة تطلع من رصيدك. الباقي: {M(ctx.isoOwe + ctx.isoOwed)} د.ع</span>
@@ -138,7 +138,7 @@ export function Debts() {
         {!list.length ? (
           <div className="card span-12 empty-card">
             <Icon name="debts" size={26} />
-            <b>{tab === 'arc' ? 'ماكو ديون مسددة بعد' : tab === 'owe' ? 'ما عليك ديون مفتوحة' : 'محد يطلبك هسه'}</b>
+            <b>{tab === 'iso' ? 'ماكو ديون معزولة' : tab === 'arc' ? 'ماكو ديون مسددة بعد' : tab === 'owe' ? 'ما عليك ديون مفتوحة' : 'محد يطلبك هسه'}</b>
             <span>{tab === 'arc' ? 'أول ما يتسدد أي دين بالكامل، ينتقل هنا.' : tab === 'owe' ? 'إذا استلفت أو اشتريت شي بالأقساط سجله هنا حتى نذكرك بموعده.' : 'إذا انطيت أحد سلفة سجلها هنا، ما تنحسب مصروف.'}</span>
           </div>
         ) : null}

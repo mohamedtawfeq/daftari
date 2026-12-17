@@ -89,7 +89,7 @@ export function AddSheet() {
     setPerson(ed ? ed.person || '' : '');
     setDue(ed ? ed.due || '' : '');
     setOldDebt(!!(t && t.synthetic));
-    setIsolated(!!(ed && ed.isolated) || !!(t && t.synthetic && ctx.debtsMap[t.debt] && ctx.debtsMap[t.debt].isolated));
+    setIsolated(!!preset.isolated || !!(ed && ed.isolated) || !!(t && t.synthetic && ctx.debtsMap[t.debt] && ctx.debtsMap[t.debt].isolated));
     setNote(t ? t.n || '' : preset.note || '');
     setDate(t ? t.d : todayISO());
   }, [open, cfg && cfg.n]);
