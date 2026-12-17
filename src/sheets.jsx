@@ -67,6 +67,7 @@ export function AddSheet() {
   const [person, setPerson] = useState('');
   const [due, setDue] = useState('');
   const [oldDebt, setOldDebt] = useState(false); // an old debt: tracked, but its money moved before the app, so no cash effect
+  const [isolated, setIsolated] = useState(false); // kept apart: out of totals and monthly commitments
   const [note, setNote] = useState('');
   const [date, setDate] = useState(todayISO());
   const bodyRef = useRef(null);
@@ -88,6 +89,7 @@ export function AddSheet() {
     setPerson(ed ? ed.person || '' : '');
     setDue(ed ? ed.due || '' : '');
     setOldDebt(!!(t && t.synthetic));
+    setIsolated(!!(ed && ed.isolated) || !!(t && t.synthetic && ctx.debtsMap[t.debt] && ctx.debtsMap[t.debt].isolated));
     setNote(t ? t.n || '' : preset.note || '');
     setDate(t ? t.d : todayISO());
   }, [open, cfg && cfg.n]);
@@ -145,7 +147,7 @@ export function AddSheet() {
         if (oldDebt) {
           // Old debt: record who/how much only. No opening transaction, so today's cash stays as it is.
           const prev = ctx.debtsMap[id] || {};
-          putDebt(id, Object.assign({}, prev, { person: who || prev.person, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: edit ? prev.created || date : date, note: note.trim() || '', old: true }));
+          putDebt(id, Object.assign({}, prev, { person: who || prev.person, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: edit ? prev.created || date : date, note: note.trim() || '', old: true, isolated }));
           if (edit && !edit.synthetic) putTx(edit.ym, edit.id, null);
           toast(edit ? 'انحفظ التعديل' : 'انسجل دين ' + (who || prev.person) + ' القديم، وما تغيّر رصيدك', { icon: 'debts' });
           close();
