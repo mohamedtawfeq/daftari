@@ -152,8 +152,8 @@ export function AddSheet() {
           return;
         }
         if (edit && edit.synthetic) { toast('هذا دين قديم، خليه «دين قديم» أو امسحه وسجله من جديد', { icon: 'alert', tone: 'warn' }); return; }
-        if (!edit) putDebt(id, { person: who, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: date, note: note.trim() || '' });
-        else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value, person: who || ctx.debtsMap[id].person, dir: mode === 'lend' ? 'owed' : 'owe', due: due || '', note: note.trim() || '' }));
+        if (!edit) putDebt(id, { person: who, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: date, note: note.trim() || '', isolated });
+        else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value, person: who || ctx.debtsMap[id].person, dir: mode === 'lend' ? 'owed' : 'owe', due: due || '', note: note.trim() || '', isolated }));
         tx = Object.assign({ k: mode === 'lend' ? 'lend' : 'borrow', c: 'IQD', debt: id }, base);
       }
     }
@@ -270,6 +270,12 @@ export function AddSheet() {
               <div className="row-inline old-debt">
                 <span>دين قديم<small>{oldDebt ? 'ينسجل بس للتذكير، وما يغيّر رصيدك هسه' : (mode === 'lend' ? 'المبلغ ينقص من رصيدك' : 'المبلغ ينضاف لرصيدك')}</small></span>
                 <Toggle on={oldDebt} onChange={setOldDebt} label="دين قديم ما يأثر على الرصيد" />
+              </div>
+            ) : null}
+            {mode !== 'repay' ? (
+              <div className="row-inline old-debt">
+                <span>دين معزول<small>{isolated ? 'ينحط على جهة، وما ينحسب بالمجاميع ولا بالتزامات الشهر' : 'ينحسب ويا باقي الديون'}</small></span>
+                <Toggle on={isolated} onChange={setIsolated} label="دين معزول" />
               </div>
             ) : null}
           </>

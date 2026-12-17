@@ -128,8 +128,14 @@ export function compute(st, today = todayISO()) {
     const paid = paidByDebt[id] || 0;
     return Object.assign({ id }, d, { paid, left: Math.max(0, (d.amount || 0) - paid) });
   }).sort((a, b) => (b.created || '').localeCompare(a.created || ''));
-  const owedToMe = sum(debts.filter((d) => d.dir !== 'owe'), (d) => d.left);
-  const iOwe = sum(debts.filter((d) => d.dir === 'owe'), (d) => d.left);
+  // An isolated debt (old and open-ended, paid off whenever there's spare money) is tracked on its own:
+  // it stays out of the headline totals, commitments and alerts. Its repayments still leave your cash.
+  const live = debts.filter((d) => !d.isolated);
+  const isolated = debts.filter((d) => d.isolated);
+  const owedToMe = sum(live.filter((d) => d.dir !== 'owe'), (d) => d.left);
+  const iOwe = sum(live.filter((d) => d.dir === 'owe'), (d) => d.left);
+  const isoOwe = sum(isolated.filter((d) => d.dir === 'owe'), (d) => d.left);
+  const isoOwed = sum(isolated.filter((d) => d.dir !== 'owe'), (d) => d.left);
   const jams = listJams(p).map((j) => jamInfo(j, stats, today));
   const jamHeld = sum(jams, (j) => Math.max(0, j.position));
   const jamOwe = sum(jams, (j) => Math.max(0, -j.position));
@@ -137,7 +143,7 @@ export function compute(st, today = todayISO()) {
   return {
     p, rate, today, ym, day, dim, daysLeft: dim - day, sources, cats, catMap, jars: jarList, debts, debtsMap,
     stats, sorted, dataMonths, balance, heldIQD, heldUSD, savingsIQD, savingsUSD: savingsIQD / rate,
-    owedToMe, iOwe, jams, jamHeld, jamOwe, netWorth: balance + savingsIQD + owedToMe - iOwe + jamHeld - jamOwe,
+    owedToMe, iOwe, isoOwe, isoOwed, jams, jamHeld, jamOwe, netWorth: balance + savingsIQD + owedToMe - iOwe + jamHeld - jamOwe,
     target: Number(p.savingsTarget) || 0, budget: Number(p.budget) || 0, bills: listBills(p),
   };
 }
@@ -244,7 +250,7 @@ export function commitments(ctx) {
   ctx.jams.filter((j) => j.active && !j.done).forEach((j) => items.push({ kind: 'jam', id: j.id, name: j.name || 'الجمعية', amount: j.thisPaid ? j.monthAmt : j.amount, paid: !!j.thisPaid, day: j.dueDay, j }));
   const paidNow = {};
   s.txs.forEach((t) => { if (t.k === 'repay' && t.debt) paidNow[t.debt] = (paidNow[t.debt] || 0) + txIQD(t, ctx.rate); });
-  ctx.debts.filter((d) => d.dir === 'owe' && d.monthly > 0 && (d.left > 0 || paidNow[d.id])).forEach((d) => {
+  ctx.debts.filter((d) => !d.isolated && d.dir === 'owe' && d.monthly > 0 && (d.left > 0 || paidNow[d.id])).forEach((d) => {
     const due = Math.min(d.monthly, d.left + (paidNow[d.id] || 0));
     items.push({ kind: 'debt', id: d.id, name: d.person, amount: due, paid: (paidNow[d.id] || 0) >= due - 1, paidAmt: paidNow[d.id] || 0, day: d.due ? Math.min(dayOf(d.due), daysInMonth(ctx.ym)) : null, d });
   });
@@ -257,7 +263,7 @@ export function plan(ctx) {
   const income = Math.max(s.incExp, s.inc);
   const due = billsDue(ctx, ctx.ym);
   const bills = sum(due, (b) => (b.paid ? b.paidAmt : b.iqd));
-  const installments = sum(ctx.debts.filter((d) => d.dir === 'owe' && d.monthly && d.left > 0), (d) => Math.min(d.monthly, d.left));
+  const installments = sum(ctx.debts.filter((d) => !d.isolated && d.dir === 'owe' && d.monthly && d.left > 0), (d) => Math.min(d.monthly, d.left));
   const jam = jamMonth(ctx);
   const saving = (income * ctx.target) / 100;
   const free = income - bills - installments - jam - saving;
@@ -476,7 +482,7 @@ export function alerts(ctx) {
   }
   if (N.debts !== false) {
     for (const d of ctx.debts) {
-      if (!d.left || !d.due) continue;
+      if (!d.left || !d.due || d.isolated) continue;
       const days = Math.round((Date.parse(d.due) - Date.parse(ctx.today)) / 864e5);
       if (d.dir !== 'owe' && days < 0) out.push({ id: 'debt-late-' + d.id + '-' + ctx.ym, tone: 'warn', icon: 'debts', route: 'debts', title: d.person + ' متأخر بالتسديد', body: 'باقي عنده ' + T(d.left) + '، وموعده فات من ' + plural(-days, 'يوم', 'يومين', 'أيام', 'يوم') + '.' });
       if (d.dir === 'owe' && days >= 0 && days <= 5) out.push({ id: 'debt-due-' + d.id + '-' + d.due, tone: 'info', icon: 'debts', route: 'debts', title: 'موعد تسديد ' + d.person + (days === 0 ? ' اليوم' : ' بعد ' + plural(days, 'يوم', 'يومين', 'أيام', 'يوم')), body: 'عليك ' + T(Math.min(d.left, d.monthly || d.left)) + '.' });
@@ -655,7 +661,7 @@ export function advisorContext(ctx) {
   ctx.jams.forEach((j) => lines.push('جمعية «' + (j.name || 'الجمعية') + '»: القسط ' + n(j.amount) + ' بالشهر، ' + j.N + ' أشهر من ' + j.start + ' إلى ' + j.end + '، دوره الشهر ' + j.turn + ' (' + j.turnYm + ') ويستلم ' + n(j.pot) + '، دفع ' + j.paidCount + ' وباقي ' + j.left + (j.received ? '، واستلم دوره' : '') + (j.src ? '، تنستقطع من راتب ' + srcName(ctx, j.src) : '') + '. الجمعية ادخار إجباري قبل دوره وتسديد بعده، مو مصروف.'));
   lines.push('باقي من واردات هذا الشهر بعد الصرف (المقبوض ناقص المصاريف، بدون ادخار وديون): ' + n(ctx.stats[ctx.ym].inc - ctx.stats[ctx.ym].exp) + '.');
   lines.push('السيولة (الرصيد المتاح للصرف، بدون المدخرات): ' + n(ctx.balance) + '. مع المدخرات: ' + n(ctx.balance + ctx.savingsIQD) + '. الميزانية الكاملة (مع المدخرات واللي يطلبه من الناس والجمعية): ' + n(ctx.balance + ctx.savingsIQD + ctx.owedToMe + ctx.jamHeld) + '. الحصالات: ' + ctx.jars.map((j) => j.name + ' ' + (j.cur === 'USD' ? j.amt.toFixed(0) + '$' : n(j.amt))).join('، ') + ' (المجموع ' + n(ctx.savingsIQD) + ' د.ع).');
-  lines.push('ديون إله: ' + n(ctx.owedToMe) + '، ديون عليه: ' + n(ctx.iOwe) + '.');
+  lines.push('ديون إله: ' + n(ctx.owedToMe) + '، ديون عليه: ' + n(ctx.iOwe) + '.' + (ctx.isoOwe || ctx.isoOwed ? ' وديون معزولة (قديمة، يسددها على راحته، مو محسوبة بالمجاميع): عليه ' + n(ctx.isoOwe) + (ctx.isoOwed ? '، إله ' + n(ctx.isoOwed) : '') + '.' : ''));
   const fc = forecast(ctx);
   lines.push('توقع آخر الشهر: دخل ' + n(fc.projInc) + '، مصاريف ' + n(fc.projExp) + '، ادخار ' + n(fc.projSave) + '، الصافي ' + n(fc.projNet) + '.');
   if (p.advisorNotes) { lines.push(''); lines.push('ملاحظات كتبها المستخدم عن نفسه وقواعده: ' + String(p.advisorNotes).slice(0, 1200)); }

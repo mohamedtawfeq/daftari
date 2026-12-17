@@ -26,7 +26,8 @@ export function Debts() {
   const lastMove = (d) => ((hist[d.id] || [])[0] || {}).d || d.created || '';
   const archive = ctx.debts.filter((d) => d.left <= 0 && (arcDir === 'all' || dirOf(d) === arcDir)).sort((a, b) => lastMove(b).localeCompare(lastMove(a)));
   const arcSum = (dir) => ctx.debts.filter((d) => dirOf(d) === dir && d.left <= 0);
-  const list = tab === 'arc' ? archive : ctx.debts.filter((d) => dirOf(d) === tab && d.left > 0);
+  const isoOpen = ctx.debts.filter((d) => d.isolated && d.left > 0);
+  const list = tab === 'arc' ? archive : isoOpen.concat(ctx.debts.filter((d) => !d.isolated && dirOf(d) === tab && d.left > 0));
   const closedCount = tab === 'arc' ? 0 : ctx.debts.filter((d) => dirOf(d) === tab && d.left <= 0).length;
   const net = ctx.owedToMe - ctx.iOwe;
   // كلشي على كلشي: cash + savings + what sits in the جمعية + what people owe you; then less what you owe.
@@ -82,10 +83,17 @@ export function Debts() {
           const days = d.due ? Math.round((Date.parse(d.due) - Date.parse(todayISO())) / 864e5) : null;
           const late = days != null && days < 0 && d.left > 0;
           return (
-            <div key={d.id} className={cx('card', 'span-6', 'debt', d.dir === 'owe' ? 'is-owe' : 'is-owed', d.left <= 0 && 'is-closed')}>
+            <Fragment key={d.id}>
+            {d.isolated && tab !== 'arc' && d === isoOpen[0] ? (
+              <div className="span-12 iso-head">
+                <b>ديون معزولة</b>
+                <span>ديون قديمة تسددها على راحتك. ما تنحسب بالمجاميع ولا بالتزامات الشهر، بس كل دفعة تطلع من رصيدك. الباقي: {M(ctx.isoOwe + ctx.isoOwed)} د.ع</span>
+              </div>
+            ) : null}
+            <div className={cx('card', 'span-6', 'debt', d.dir === 'owe' ? 'is-owe' : 'is-owed', d.left <= 0 && 'is-closed', d.isolated && 'is-iso')}>
               <div className="debt-head">
                 {d.icon ? <span className="avatar"><Icon name={d.icon} size={20} /></span> : <Avatar name={d.person} size={44} />}
-                <span className="debt-who"><b>{d.person}</b><small className={late ? 'acc' : ''}>{d.dir === 'owe' ? 'يطلبني' : 'أطلبه'}{d.due ? ' · ' + (late ? 'متأخر ' + plural(-days, 'يوم', 'يومين', 'أيام', 'يوم') : 'موعده ' + shortDate(d.due)) : ' · بدون موعد'}</small></span>
+                <span className="debt-who"><b>{d.person}</b><small className={late ? 'acc' : ''}>{d.isolated ? 'معزول · ' : ''}{d.dir === 'owe' ? 'يطلبني' : 'أطلبه'}{d.due ? ' · ' + (late ? 'متأخر ' + plural(-days, 'يوم', 'يومين', 'أيام', 'يوم') : 'موعده ' + shortDate(d.due)) : ' · بدون موعد'}</small></span>
                 <span className="debt-left">
                   <Amount v={d.left} hide={hide} tone={d.left <= 0 ? null : d.dir === 'owe' ? 'acc' : 'pos'} />
                   <small>{d.left <= 0 ? 'تسدد بالكامل' + ((hist[d.id] || [])[0] ? ' · ' + shortDate(hist[d.id][0].d) : '') : 'باقي'}</small>
@@ -124,6 +132,7 @@ export function Debts() {
                 </div>
               ) : null}
             </div>
+            </Fragment>
           );
         })}
         {!list.length ? (
