@@ -113,7 +113,11 @@ export function compute(st, today = todayISO()) {
     balance += s.inc - s.exp - s.save + s.debtIn - s.debtOut + s.adj - s.jamOut + s.jamIn;
     for (const t of s.txs) {
       if (t.k === 'save' || t.k === 'unsave') jarBal[t.jar] = (jarBal[t.jar] || 0) + (t.k === 'save' ? t.a : -t.a);
-      if (t.k === 'repay') paidByDebt[t.debt] = (paidByDebt[t.debt] || 0) + txIQD(t, rate);
+      if (t.k === 'repay') {
+        const p = paidByDebt[t.debt] || (paidByDebt[t.debt] = { iqd: 0, usd: 0 });
+        p.iqd += txIQD(t, rate);
+        p.usd += t.c === 'USD' ? t.a : t.a / rate;
+      }
     }
   }
   const jarList = jars.map((j) => {
@@ -125,17 +129,21 @@ export function compute(st, today = todayISO()) {
   const heldUSD = sum(jarList.filter((j) => j.cur === 'USD'), (j) => j.amt);
   const savingsIQD = heldIQD + heldUSD * rate;
   const debts = Object.entries(debtsMap).map(([id, d]) => {
-    const paid = paidByDebt[id] || 0;
-    return Object.assign({ id }, d, { paid, left: Math.max(0, (d.amount || 0) - paid) });
+    // A debt keeps its own currency: amount, paid and left are in it; leftIQD feeds the dinar totals.
+    const cur = d.cur === 'USD' ? 'USD' : 'IQD';
+    const pb = paidByDebt[id] || { iqd: 0, usd: 0 };
+    const paid = cur === 'USD' ? Math.round(pb.usd * 100) / 100 : pb.iqd;
+    const left = Math.max(0, (d.amount || 0) - paid);
+    return Object.assign({ id }, d, { cur, paid, left, paidIQD: pb.iqd, leftIQD: cur === 'USD' ? left * rate : left });
   }).sort((a, b) => (b.created || '').localeCompare(a.created || ''));
   // An isolated debt (old and open-ended, paid off whenever there's spare money) is tracked on its own:
   // it stays out of the headline totals, commitments and alerts. Its repayments still leave your cash.
-  const live = debts.filter((d) => !d.isolated);
+  const liveDebts = debts.filter((d) => !d.isolated);
   const isolated = debts.filter((d) => d.isolated);
-  const owedToMe = sum(live.filter((d) => d.dir !== 'owe'), (d) => d.left);
-  const iOwe = sum(live.filter((d) => d.dir === 'owe'), (d) => d.left);
-  const isoOwe = sum(isolated.filter((d) => d.dir === 'owe'), (d) => d.left);
-  const isoOwed = sum(isolated.filter((d) => d.dir !== 'owe'), (d) => d.left);
+  const owedToMe = sum(liveDebts.filter((d) => d.dir !== 'owe'), (d) => d.leftIQD);
+  const iOwe = sum(liveDebts.filter((d) => d.dir === 'owe'), (d) => d.leftIQD);
+  const isoOwe = sum(isolated.filter((d) => d.dir === 'owe'), (d) => d.leftIQD);
+  const isoOwed = sum(isolated.filter((d) => d.dir !== 'owe'), (d) => d.leftIQD);
   const jams = listJams(p).map((j) => jamInfo(j, stats, today));
   const jamHeld = sum(jams, (j) => Math.max(0, j.position));
   const jamOwe = sum(jams, (j) => Math.max(0, -j.position));
@@ -263,7 +271,7 @@ export function plan(ctx) {
   const income = Math.max(s.incExp, s.inc);
   const due = billsDue(ctx, ctx.ym);
   const bills = sum(due, (b) => (b.paid ? b.paidAmt : b.iqd));
-  const installments = sum(ctx.debts.filter((d) => !d.isolated && d.dir === 'owe' && d.monthly && d.left > 0), (d) => Math.min(d.monthly, d.left));
+  const installments = sum(ctx.debts.filter((d) => !d.isolated && d.dir === 'owe' && d.monthly && d.left > 0), (d) => Math.min(d.monthly, d.left) * (d.cur === 'USD' ? ctx.rate : 1));
   const jam = jamMonth(ctx);
   const saving = (income * ctx.target) / 100;
   const free = income - bills - installments - jam - saving;

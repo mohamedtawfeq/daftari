@@ -6,7 +6,7 @@ import { useApp } from '../appctx.js';
 import { Amount, Btn, Bar, Seg, Chip, Avatar, toast, cx } from '../ui.jsx';
 import { Header, DemoBanner } from '../shell.jsx';
 import { TxRow } from './common.jsx';
-import { fmt, digits, shortDate, todayISO, plural } from '../util.js';
+import { fmt, fmtCur, digits, shortDate, todayISO, plural } from '../util.js';
 
 export function Debts() {
   const app = useApp();
@@ -34,7 +34,7 @@ export function Debts() {
   const gross = ctx.balance + ctx.savingsIQD + ctx.jamHeld + ctx.owedToMe;
   const owe = ctx.iOwe + ctx.jamOwe;
   const M = (v) => (hide ? '•••' : fmt(Math.round(v)));
-  const remind = (d) => 'هلا ' + d.person + '، شلونك؟ بس تذكير لطيف بالـ ' + fmt(d.left) + ' دينار اللي باقية' + (d.due ? '، إذا يناسبك قبل ' + shortDate(d.due) : '') + '. تسلم.';
+  const remind = (d) => 'هلا ' + d.person + '، شلونك؟ بس تذكير لطيف بالـ ' + fmtCur(d.left, d.cur) + (d.cur === 'USD' ? ' دولار' : ' دينار') + ' اللي باقية' + (d.due ? '، إذا يناسبك قبل ' + shortDate(d.due) : '') + '. تسلم.';
   const copy = async (text) => {
     try { await navigator.clipboard.writeText(text); toast('انسخت رسالة التذكير', { icon: 'message' }); }
     catch (e) { toast('ما گدرنا ننسخ. الرسالة: ' + text, { icon: 'message', ms: 9000 }); }
@@ -70,8 +70,8 @@ export function Debts() {
         {tab === 'arc' ? (
           <div className="card span-12 debt-arc">
             <div className="arc-row">
-              <div><span className="lbl">إلي · رجعوها</span><b>{plural(arcSum('owed').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + d.paid, 0))} د.ع</small></div>
-              <div><span className="lbl">عليّ · سددتها</span><b>{plural(arcSum('owe').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + d.paid, 0))} د.ع</small></div>
+              <div><span className="lbl">إلي · رجعوها</span><b>{plural(arcSum('owed').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owed').reduce((a, d) => a + d.paidIQD, 0))} د.ع</small></div>
+              <div><span className="lbl">عليّ · سددتها</span><b>{plural(arcSum('owe').length, 'دين واحد', 'دينين', 'ديون', 'دين')}</b><small>بمجموع {M(arcSum('owe').reduce((a, d) => a + d.paidIQD, 0))} د.ع</small></div>
             </div>
             <div className="chips-row">
               {[['all', 'الكل'], ['owed', 'إلي'], ['owe', 'عليّ']].map(([v, l]) => <Chip key={v} small active={arcDir === v} onClick={() => setArcDir(v)}>{l}</Chip>)}
@@ -95,12 +95,12 @@ export function Debts() {
                 {d.icon ? <span className="avatar"><Icon name={d.icon} size={20} /></span> : <Avatar name={d.person} size={44} />}
                 <span className="debt-who"><b>{d.person}</b><small className={late ? 'acc' : ''}>{d.isolated ? 'معزول · ' : ''}{d.dir === 'owe' ? 'يطلبني' : 'أطلبه'}{d.due ? ' · ' + (late ? 'متأخر ' + plural(-days, 'يوم', 'يومين', 'أيام', 'يوم') : 'موعده ' + shortDate(d.due)) : ' · بدون موعد'}</small></span>
                 <span className="debt-left">
-                  <Amount v={d.left} hide={hide} tone={d.left <= 0 ? null : d.dir === 'owe' ? 'acc' : 'pos'} />
+                  <Amount v={d.left} cur={d.cur} hide={hide} tone={d.left <= 0 ? null : d.dir === 'owe' ? 'acc' : 'pos'} />
                   <small>{d.left <= 0 ? 'تسدد بالكامل' + ((hist[d.id] || [])[0] ? ' · ' + shortDate(hist[d.id][0].d) : '') : 'باقي'}</small>
                 </span>
               </div>
               <Bar v={d.paid} max={d.amount || 1} thin tone={d.dir === 'owe' ? 'acc' : 'pos'} label="المسدد" />
-              <p className="hint">{d.monthly ? 'قسط ' + fmt(d.monthly) + ' بالشهر · ' : ''}{d.dir === 'owe' ? 'سددت ' : 'رجّع '}{hide ? '•••' : fmt(d.paid)} من {hide ? '•••' : fmt(d.amount)}{d.created ? ' · من ' + shortDate(d.created) : ''}{d.old ? ' · دين قديم' : ''}{d.note ? ' · ' + d.note : ''}</p>
+              <p className="hint">{d.monthly ? 'قسط ' + fmt(d.monthly) + ' بالشهر · ' : ''}{d.dir === 'owe' ? 'سددت ' : 'رجّع '}{hide ? '•••' : fmtCur(d.paid, d.cur)} من {hide ? '•••' : fmtCur(d.amount, d.cur) + (d.cur === 'USD' ? '$' : '')}{d.created ? ' · من ' + shortDate(d.created) : ''}{d.old ? ' · دين قديم' : ''}{d.note ? ' · ' + d.note : ''}</p>
               {(hist[d.id] || []).length ? (
                 <div className="debt-hist">
                   <button type="button" className="link debt-hist-toggle" aria-expanded={!!open[d.id]} onClick={() => setOpen(Object.assign({}, open, { [d.id]: !open[d.id] }))}>
@@ -112,7 +112,7 @@ export function Debts() {
               {(() => {
                 const first = (hist[d.id] || []).filter((t) => t.k === 'lend' || t.k === 'borrow').slice(-1)[0]
                   // old debts have no opening transaction: edit the debt itself
-                  || { synthetic: true, k: d.dir === 'owe' ? 'borrow' : 'lend', debt: d.id, a: d.amount, c: 'IQD', d: d.created || todayISO(), n: d.note || '' };
+                  || { synthetic: true, k: d.dir === 'owe' ? 'borrow' : 'lend', debt: d.id, a: d.amount, c: d.cur || 'IQD', d: d.created || todayISO(), n: d.note || '' };
                 return first ? (
                   <div className="debt-edit">
                     <Btn size="sm" kind="ghost" icon="edit" onClick={() => app.openTx(first)}>عدّل الدين</Btn>
@@ -121,8 +121,8 @@ export function Debts() {
               })()}
               {d.left > 0 ? (
                 <div className="debt-actions">
-                  <Btn size="sm" kind="primary" icon="check" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.left, note: d.dir === 'owe' ? 'سددت الدين كله' : 'رجّعلي الدين كله' })}>{d.dir === 'owe' ? 'سددته كله' : 'رجّعلي كله'}</Btn>
-                  <Btn size="sm" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.monthly ? Math.min(d.monthly, d.left) : undefined })}>{d.dir === 'owe' ? 'سددت دفعة' : 'رجّعلي دفعة'}</Btn>
+                  <Btn size="sm" kind="primary" icon="check" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, amount: d.left, cur: d.cur, note: d.dir === 'owe' ? 'سددت الدين كله' : 'رجّعلي الدين كله' })}>{d.dir === 'owe' ? 'سددته كله' : 'رجّعلي كله'}</Btn>
+                  <Btn size="sm" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: d.id, cur: d.cur, amount: d.monthly ? Math.min(d.monthly, d.left) : undefined })}>{d.dir === 'owe' ? 'سددت دفعة' : 'رجّعلي دفعة'}</Btn>
                   {d.dir !== 'owe' ? (
                     <>
                       <a className="btn btn-ghost btn-sm" href={'https://wa.me/?text=' + encodeURIComponent(remind(d))} target="_blank" rel="noopener noreferrer"><Icon name="message" size={18} /><span>ذكّره بواتساب</span></a>

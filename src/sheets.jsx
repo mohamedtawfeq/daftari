@@ -95,7 +95,7 @@ export function AddSheet() {
   }, [open, cfg && cfg.n]);
 
   const jarObj = ctx.jars.find((j) => j.id === jar);
-  const effCur = type === 'save' ? (jarObj && jarObj.cur) || 'IQD' : type === 'debt' || type === 'jam' ? 'IQD' : cur;
+  const effCur = type === 'save' ? (jarObj && jarObj.cur) || 'IQD' : type === 'jam' ? 'IQD' : cur;
   const value = entryValue(amt);
   const iqd = effCur === 'USD' ? value * ctx.rate : value;
 
@@ -139,7 +139,7 @@ export function AddSheet() {
     } else {
       if (mode === 'repay') {
         if (!debtId) { toast('ما عندك دين مفتوح تسدده', { icon: 'alert', tone: 'warn' }); return; }
-        tx = Object.assign({ k: 'repay', c: 'IQD', debt: debtId }, base);
+        tx = Object.assign({ k: 'repay', c: effCur, debt: debtId }, base);
       } else {
         const who = person.trim();
         if (!who && !edit) { toast('اكتب اسم الشخص', { icon: 'alert', tone: 'warn' }); return; }
@@ -147,16 +147,16 @@ export function AddSheet() {
         if (oldDebt) {
           // Old debt: record who/how much only. No opening transaction, so today's cash stays as it is.
           const prev = ctx.debtsMap[id] || {};
-          putDebt(id, Object.assign({}, prev, { person: who || prev.person, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: edit ? prev.created || date : date, note: note.trim() || '', old: true, isolated }));
+          putDebt(id, Object.assign({}, prev, { person: who || prev.person, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: edit ? prev.created || date : date, note: note.trim() || '', old: true, isolated, cur: effCur }));
           if (edit && !edit.synthetic) putTx(edit.ym, edit.id, null);
           toast(edit ? 'انحفظ التعديل' : 'انسجل دين ' + (who || prev.person) + ' القديم، وما تغيّر رصيدك', { icon: 'debts' });
           close();
           return;
         }
         if (edit && edit.synthetic) { toast('هذا دين قديم، خليه «دين قديم» أو امسحه وسجله من جديد', { icon: 'alert', tone: 'warn' }); return; }
-        if (!edit) putDebt(id, { person: who, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: date, note: note.trim() || '', isolated });
-        else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value, person: who || ctx.debtsMap[id].person, dir: mode === 'lend' ? 'owed' : 'owe', due: due || '', note: note.trim() || '', isolated }));
-        tx = Object.assign({ k: mode === 'lend' ? 'lend' : 'borrow', c: 'IQD', debt: id }, base);
+        if (!edit) putDebt(id, { person: who, dir: mode === 'lend' ? 'owed' : 'owe', amount: value, due: due || '', created: date, note: note.trim() || '', isolated, cur: effCur });
+        else if (ctx.debtsMap[id]) putDebt(id, Object.assign({}, ctx.debtsMap[id], { amount: value, person: who || ctx.debtsMap[id].person, dir: mode === 'lend' ? 'owed' : 'owe', due: due || '', note: note.trim() || '', isolated, cur: effCur }));
+        tx = Object.assign({ k: mode === 'lend' ? 'lend' : 'borrow', c: effCur, debt: id }, base);
       }
     }
     if (tx.c === 'USD') tx.r = edit && edit.r ? edit.r : ctx.rate;
@@ -226,7 +226,7 @@ export function AddSheet() {
             <span className="amt-num">{entryText(amt, effCur)}</span>
             <span className="amt-cur">{curLabel(effCur)}</span>
           </div>
-          {(type === 'exp' || type === 'inc') ? (
+          {(type === 'exp' || type === 'inc' || type === 'debt') ? (
             <Seg size="sm" label="العملة" className="cur-seg" options={[{ value: 'IQD', label: 'د.ع' }, { value: 'USD', label: '$' }]} value={cur} onChange={(c) => { setCur(c); setAmt(''); }} />
           ) : null}
           {effCur === 'USD' && value ? <span className="add-conv">≈ {fmt(iqd)} د.ع بسعر اليوم</span> : null}
