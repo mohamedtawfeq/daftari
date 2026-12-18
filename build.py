@@ -24,7 +24,7 @@ page = f'''<title>دفتري المالي</title>
 <meta name="theme-color" content="#000000">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@300;400;500;700;800&display=swap">
 <style>
 {css}
 </style>
@@ -54,7 +54,7 @@ index = f'''<!DOCTYPE html>
 <title>دفتري</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@300;400;500;700;800&display=swap">
 <style>
 html,body{{margin:0;padding:0;background:#000}}
 {css}
@@ -109,7 +109,7 @@ pages = f'''<!DOCTYPE html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri&family=Tajawal:wght@300;400;500;700;800&display=swap">
 <style>
 html,body{{margin:0;padding:0;background:#000}}
 {css}

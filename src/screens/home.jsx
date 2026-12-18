@@ -3,14 +3,14 @@
 const { createElement: h, Fragment, useState, useRef } = React;
 import { Icon } from '../icons.jsx';
 import { useApp } from '../appctx.js';
-import { Amount, Ticker, Delta, Btn, Chip, Bar, toast, cx } from '../ui.jsx';
+import { Amount, Ticker, Btn, Chip, IconBtn, toast, cx } from '../ui.jsx';
 import { Header, DemoBanner, SyncBadge } from '../shell.jsx';
-import { Kpi } from './common.jsx';
+import { TxRow } from './common.jsx';
 import { useCategoryOrder } from '../sheets.jsx';
-import { compare, plan, forecast, commitments, catName, catIcon } from '../calc.js';
+import { plan, forecast, commitments, billsDue, catName, txIQD } from '../calc.js';
 import { addTx, putTx, markSeen } from '../store.js';
 import { visitDua, DUAS } from '../duas.js';
-import { fmt, fmtUSD, digits, pct, WEEKDAYS, WEEKDAYS_SHORT, weekday, ymName, addDays, ymOf, dayOf, parseNum, nowTime, plural, compact, ltr } from '../util.js';
+import { fmt, fmtUSD, digits, pct, WEEKDAYS, weekday, ymName, ymShort, ymAdd, ymOf, dayOf, daysInMonth, parseNum, nowTime, plural, compact, ltr } from '../util.js';
 
 /**
  * The home title: a dua for رزق and بركة, a different one each time the app opens. It sits in exactly the box the
@@ -61,56 +61,265 @@ function DuaTitle() {
   return <span ref={ref} className="dua" lang="ar" title={dua.src}>{dua.t}</span>;
 }
 
+const TIER_TABS = ['السيولة', 'مع المدخرات', 'الكاملة'];
+const TIER_LABELS = ['السيولة', 'مع المدخرات', 'ميزانيتك الكاملة'];
+
+/** The balance card: one big light number (three levels of "how much do I have"), this month's spending as thin day columns. */
 function Hero() {
   const app = useApp();
   const { ctx, hide } = app;
-  // Three levels of "how much do I have": spendable cash → plus savings → plus what others owe me.
+  const [tier, setTier] = useState(0);
   const liquid = ctx.balance;
   const saved = ctx.savingsIQD;
   const owed = ctx.owedToMe + ctx.jamHeld;
-  const withSaved = liquid + saved;
-  const full = withSaved + owed;
-  const sgn = (v) => (v < 0 ? '−' : '');
-  // This month only: income received minus what was spent. No savings, no debts, no جمعية.
-  const ms = ctx.stats[ctx.ym];
-  const left = ms.inc - ms.exp;
+  const vals = [liquid, liquid + saved, liquid + saved + owed];
+  const v = vals[tier];
+  const money = (x) => (hide ? '•••' : fmt(x));
+  const notes = [
+    liquid < 0 ? 'فلوسك الدوّارة · بالسالب' : 'فلوسك الدوّارة · جاهزة للصرف',
+    saved > 0 ? ltr('+' + money(saved)) + ' بالحصالات' : 'ماكو مدخرات بعد',
+    owed > 0 ? ltr('+' + money(owed)) + ' تطلبها من الناس' + (ctx.jamHeld > 0 ? ' والجمعية' : '') + (ctx.iOwe > 0 ? ' · ' + ltr(money(ctx.iOwe)) + ' عليك' : '') : 'محد يطلبك شي هسه',
+  ];
+  const s = ctx.stats[ctx.ym];
+  const spentDays = Object.keys(s.byDay).map((k) => s.byDay[k]);
+  const top = Math.sqrt(Math.max(1, ...spentDays));
+  const cols = Array.from({ length: ctx.dim }, (_, i) => {
+    const d = i + 1;
+    const x = s.byDay[d] || 0;
+    const kind = d === ctx.day ? 'now' : d > ctx.day ? 'later' : x ? 'spent' : 'quiet';
+    const hgt = kind === 'now' ? 30 : kind === 'later' ? 5 : kind === 'spent' ? 16 + Math.round((36 * Math.sqrt(x)) / top) : 8;
+    return { d, kind, hgt };
+  });
   return (
-    <div className="card hero span-5">
-      <div className="hero-glow" aria-hidden="true" />
-      <div className="hero-top">
-        <span className="lbl">السيولة <small className="lbl-note">· فلوسك الدوّارة</small></span>
-        <SyncBadge />
-      </div>
-      <Ticker v={liquid} hide={hide} size="hero" from0 sign={sgn(liquid)} />
-      <div className="hero-tiers">
-        <button type="button" className={'ht ht-month' + (left < 0 ? ' is-neg' : '')} onClick={() => app.nav('activity')}>
-          <span className="ht-lbl">باقي من واردات الشهر<small>قبضت {hide ? '•••' : fmt(ms.inc)} · صرفت {hide ? '•••' : fmt(ms.exp)}</small></span>
-          <Amount v={Math.abs(left)} hide={hide} sign={sgn(left)} />
+    <section className="onx-hero-wrap span-6" aria-label="رصيدك">
+      <div className="card onx-hero">
+        <div className="onx-ember" aria-hidden="true" />
+        <div className="onx-hero-top">
+          <span className="onx-hero-lbl">{TIER_LABELS[tier]}</span>
+          <SyncBadge />
+        </div>
+        <div className="onx-hero-num">
+          <Ticker v={Math.abs(v)} hide={hide} size="hero" from0 sign={v < 0 ? '−' : ''} />
+          {hide ? null : <span className="onx-usd">{ltr('≈ $' + fmtUSD(Math.abs(v) / ctx.rate))}</span>}
+        </div>
+        <button type="button" className="onx-days" onClick={() => app.nav('expenses')} aria-label={'مصاريف ' + ymName(ctx.ym) + ' يوم بيوم'}>
+          {cols.map((c) => (
+            <span key={c.d} className={'onx-day is-' + c.kind}>
+              <i className="onx-day-dot" />
+              <i className="onx-day-bar" style={{ height: c.hgt + 'px', animationDelay: (0.15 + c.d * 0.02).toFixed(2) + 's' }} />
+            </span>
+          ))}
         </button>
-        <button type="button" className="ht" onClick={() => app.nav('savings')}>
-          <span className="ht-lbl">مع المدخرات<small>{saved > 0 ? '+' + (hide ? '•••' : fmt(saved)) + ' بالحصالات' : 'ماكو مدخرات بعد'}</small></span>
-          <Amount v={Math.abs(withSaved)} hide={hide} sign={sgn(withSaved)} />
-        </button>
-        <button type="button" className="ht ht-full" onClick={() => app.nav('debts')}>
-          <span className="ht-lbl">ميزانيتك الكاملة<small>{owed > 0 ? '+' + (hide ? '•••' : fmt(owed)) + ' تطلبها من الناس' + (ctx.jamHeld > 0 ? ' والجمعية' : '') : 'محد يطلبك شي هسه'}</small></span>
-          <Amount v={Math.abs(full)} hide={hide} sign={sgn(full)} />
-        </button>
       </div>
-      <div className="hero-sub">
-        <span>صافي فلوسك</span>
-        <Amount v={ctx.netWorth} hide={hide} size="sm" />
-        <i className="dot-sep" />
-        <Amount v={ctx.netWorth / ctx.rate} cur="USD" hide={hide} size="sm" />
+      <p className="onx-caption">كل عمود يوم من {ymName(ctx.ym)} · طوله على قد صرفك · البرتقالي اليوم</p>
+      <div className="onx-seg" role="group" aria-label="مستوى الرصيد">
+        {TIER_TABS.map((t, i) => (
+          <button key={t} type="button" className={cx('onx-seg-b', tier === i && 'is-on')} aria-pressed={tier === i} onClick={() => setTier(i)}>{t}</button>
+        ))}
       </div>
-      <div className="hero-actions">
-        <button type="button" className="ha" onClick={() => app.openAdd({ type: 'inc' })}><span className="ha-ic"><Icon name="arrow-in" /></span>وارد</button>
-        <button type="button" className="ha ha-main" onClick={() => app.openAdd({ type: 'exp' })}><span className="ha-ic"><Icon name="plus" stroke={2.3} /></span>مصروف</button>
-        <button type="button" className="ha" onClick={() => app.openAdd({ type: 'save' })}><span className="ha-ic"><Icon name="jar" /></span>ادخار</button>
-        <button type="button" className="ha" onClick={() => app.nav('debts')}><span className="ha-ic"><Icon name="debts" /></span>الديون</button>
+      <p className="onx-note">{notes[tier]}</p>
+    </section>
+  );
+}
+
+/** A thin arc that ends in a glowing dot: frac of the circle, from the top, clockwise. */
+function Arc({ frac, size = 76, r = 33, id }) {
+  const c = size / 2;
+  const f = Math.max(0.001, Math.min(0.999, frac));
+  const th = f * 2 * Math.PI;
+  const ex = c + r * Math.sin(th), ey = c - r * Math.cos(th);
+  return (
+    <svg width={size} height={size} viewBox={'0 0 ' + size + ' ' + size} aria-hidden="true" className="onx-arc">
+      <defs><linearGradient id={id} gradientUnits="userSpaceOnUse" x1={c} y1={c - r} x2={ex} y2={ey}><stop offset="0" stopColor="#FF5A1F" /><stop offset="1" stopColor="#FFC24D" /></linearGradient></defs>
+      <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="1.5" />
+      <path className="onx-draw" pathLength="100" d={'M' + c + ' ' + (c - r) + ' A' + r + ' ' + r + ' 0 ' + (f > 0.5 ? 1 : 0) + ' 1 ' + ex.toFixed(2) + ' ' + ey.toFixed(2)} fill="none" stroke={'url(#' + id + ')'} strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx={ex} cy={ey} r="7" fill="rgba(255,194,77,0.22)" />
+      <circle cx={ex} cy={ey} r="3.5" className="onx-arc-dot" />
+    </svg>
+  );
+}
+
+function Today() {
+  const app = useApp();
+  const { ctx, hide } = app;
+  const s = ctx.stats[ctx.ym];
+  const pl = plan(ctx);
+  const income = Math.max(s.inc, s.incExp);
+  const elapsed = Math.round((ctx.day / ctx.dim) * 100);
+  const spent = income > 0 ? Math.round((s.exp / income) * 100) : null;
+  const left = ctx.daysLeft + 1;
+  const diff = spent == null ? 0 : elapsed - spent;
+  const insight = spent == null ? 'سجّل وارداتك حتى أحسبلك وتيرة صرفك.'
+    : diff > 0 ? 'صرفك أهدأ من أيام الشهر بـ ' + digits(String(diff)) + ' نقاط. كمّل هيج.'
+      : diff < 0 ? 'صرفك أسرع من أيام الشهر بـ ' + digits(String(-diff)) + ' نقاط. خفّف شوية.'
+        : 'صرفك ماشي ويا أيام الشهر بالضبط.';
+  return (
+    <button type="button" className="card onx-card onx-today span-6" onClick={() => app.nav('advisor')}>
+      <span className="onx-today-top">
+        <span className="onx-col">
+          <span className="onx-lbl">تكدر تصرف اليوم</span>
+          <Amount v={pl.perDay} size="xl" hide={hide} tone={pl.perDay <= 0 ? 'acc' : null} />
+          <span className="onx-sub">بعد الفواتير والادخار</span>
+        </span>
+        <span className="onx-ring" role="img" aria-label={'باقي ' + plural(left, 'يوم', 'يومين', 'أيام', 'يوم') + ' من الشهر'}>
+          <Arc frac={left / ctx.dim} id="onx-ring-g" />
+          <span className="onx-ring-in"><b>{digits(String(left))}</b><small>يوم</small></span>
+        </span>
+      </span>
+      <span className="onx-pace">
+        <span className="onx-pace-row"><span>مضى من الشهر</span><b>{pct(elapsed)}</b></span>
+        <span className="onx-track"><i style={{ width: elapsed + '%' }} /></span>
+        {spent != null ? <>
+          <span className="onx-pace-row"><span>صرفت من واردك</span><b className="acc">{pct(spent)}</b></span>
+          <span className="onx-track is-acc"><i style={{ width: Math.min(100, spent) + '%' }} /></span>
+        </> : null}
+      </span>
+      <span className="onx-insight">{insight}</span>
+    </button>
+  );
+}
+
+/** Money in vs money out this month, added up day by day (time runs right to left), with the month-end projection dotted. */
+function MonthChart() {
+  const app = useApp();
+  const { ctx, hide } = app;
+  const s = ctx.stats[ctx.ym];
+  const fc = forecast(ctx);
+  const incDay = {};
+  s.txs.forEach((t) => { if (t.k === 'inc') { const d = dayOf(t.d); incDay[d] = (incDay[d] || 0) + txIQD(t, ctx.rate); } });
+  const W = 310, B = 110;
+  const mx = Math.max(1, s.inc, s.exp, fc.projExp) * 1.04;
+  const x = (d) => W - ((d - 1) / Math.max(1, ctx.dim - 1)) * W;
+  const y = (v) => B - (v / mx) * 98;
+  const path = (byDay) => {
+    let c = 0, out = '';
+    for (let d = 1; d <= ctx.day; d++) {
+      c += byDay[d] || 0;
+      out += d === 1 ? 'M' + x(1).toFixed(1) + ' ' + y(c).toFixed(1) : ' H' + x(d).toFixed(1) + ' V' + y(c).toFixed(1);
+    }
+    return { d: out, end: c };
+  };
+  const pi = path(incDay), pe = path(s.byDay);
+  const tx = x(ctx.day);
+  const income = Math.max(s.inc, s.incExp);
+  const left = s.inc - s.exp;
+  return (
+    <section className="card onx-card onx-month span-6" aria-label={ymName(ctx.ym)}>
+      <div className="onx-head">
+        <h2>{ymName(ctx.ym)}</h2>
+        <span className="onx-sub">باقي <b className={left < 0 ? 'neg' : ''}>{hide ? '•••' : (left < 0 ? '−' : '') + fmt(Math.abs(left))}</b> د.ع</span>
       </div>
+      <svg className="onx-chart" viewBox={'0 -14 ' + W + ' 138'} role="img" aria-label={'الوارد والصرف المتراكم بـ' + ymName(ctx.ym) + ' لحد اليوم'}>
+        <line x1="0" y1={y(mx / 1.04).toFixed(1)} x2={W} y2={y(mx / 1.04).toFixed(1)} className="onx-grid" />
+        <line x1="0" y1={B} x2={W} y2={B} className="onx-grid is-base" />
+        <line x1={tx} y1="-2" x2={tx} y2={B} className="onx-today-line" />
+        <text x={tx} y="-6" textAnchor="middle" className="onx-chart-t">اليوم</text>
+        {ctx.day < ctx.dim ? <path d={'M' + tx + ' ' + y(pe.end) + ' L0 ' + y(fc.projExp)} className="onx-proj" /> : null}
+        <path d={pi.d} pathLength="100" className="onx-draw onx-line-in" />
+        <path d={pe.d} pathLength="100" className="onx-draw onx-line-out" />
+        <circle cx={tx} cy={y(pi.end)} r="3.5" className="onx-pt-in" />
+        <circle cx={tx} cy={y(pe.end)} r="8" className="onx-pt-halo" />
+        <circle cx={tx} cy={y(pe.end)} r="4" className="onx-pt-out" />
+      </svg>
+      <div className="onx-legend">
+        <span className="onx-col"><span className="onx-lbl"><i className="sw" />{'دخلت' + (s.incExp ? ' · ' + pct(Math.min(999, (s.inc / s.incExp) * 100)) + ' من المتوقع' : '')}</span><Amount v={s.inc} sign="+" hide={hide} size="lg" /></span>
+        <span className="onx-col"><span className="onx-lbl"><i className="sw is-acc" />طلعت لحد اليوم</span><Amount v={s.exp} sign="−" hide={hide} size="lg" /></span>
+      </div>
+      <p className="onx-sub">{income ? 'المنقّط هو المتوقع لآخر الشهر: ' + (hide ? '•••' : compact(fc.projExp)) : 'المنقّط هو المتوقع لآخر الشهر'}</p>
+    </section>
+  );
+}
+
+function Tiles() {
+  const app = useApp();
+  const { ctx, hide } = app;
+  const s = ctx.stats[ctx.ym];
+  const open = ctx.debts.filter((d) => !d.isolated && d.left > 0).length;
+  const tot = ctx.owedToMe + ctx.iOwe;
+  const inc = Math.max(s.inc, s.incExp);
+  const tgt = (inc * ctx.target) / 100;
+  const saved = Math.max(0, s.save);
+  const prog = tgt > 0 ? Math.min(1, saved / tgt) : 0;
+  return (
+    <div className="onx-pair span-6">
+      <button type="button" className="card onx-card onx-tile" onClick={() => app.nav('debts')}>
+        <span className="onx-head"><b>الديون</b><Icon name="chev-l" size={16} /></span>
+        <span className="onx-col"><span className="onx-lbl">تطلب</span><Amount v={ctx.owedToMe} sign={ctx.owedToMe ? '+' : ''} hide={hide} size="lg" /></span>
+        <span className="onx-col"><span className="onx-lbl">عليك</span><Amount v={ctx.iOwe} sign={ctx.iOwe ? '−' : ''} hide={hide} size="lg" tone={ctx.iOwe > 0 ? 'acc' : null} /></span>
+        <span className="onx-split" aria-hidden="true"><i style={{ flexGrow: tot ? ctx.owedToMe : 1 }} />{ctx.iOwe ? <i className="is-acc" style={{ flexGrow: ctx.iOwe }} /> : null}</span>
+        <span className="onx-sub">{open ? plural(open, 'دين مفتوح', 'دينين مفتوحين', 'ديون مفتوحة', 'دين مفتوح') : 'ماكو ديون مفتوحة'}</span>
+      </button>
+      <button type="button" className="card onx-card onx-tile" onClick={() => app.nav('savings')}>
+        <span className="onx-head"><b>الادخار</b><Icon name="chev-l" size={16} /></span>
+        <span className="onx-save"><Amount v={saved} hide={hide} size="xl" />{tgt ? <small>من {hide ? '•••' : fmt(tgt)}</small> : null}</span>
+        <span className="onx-sub">{ctx.target ? 'هدفك ' + pct(ctx.target) + ' من دخلك' : 'حدد هدف الادخار من البروفايل'}</span>
+        <svg className="onx-trackbox" viewBox="0 0 133 44" aria-hidden="true">
+          <rect x="1" y="1" width="131" height="42" rx="21" className="onx-tb-bg" />
+          {prog > 0 ? <rect x="1" y="1" width="131" height="42" rx="21" pathLength="100" className="onx-tb-fg" style={{ strokeDasharray: (prog * 100).toFixed(1) + ' 100' }} /> : null}
+          <circle cx="132" cy="22" r="8" className="onx-pt-halo" />
+          <circle cx="132" cy="22" r="4" className="onx-pt-out" />
+        </svg>
+      </button>
     </div>
   );
 }
+
+const pad2 = (n) => String(n).padStart(2, '0');
+function daysUntil(today, ym, day) {
+  const [y, m] = ym.split('-').map(Number);
+  const [ty, tm, td] = today.split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, day) - Date.UTC(ty, tm - 1, td)) / 86400000);
+}
+
+/** What's due next: what's left of this month's bills, جمعية and installments; when that's all paid, next month's. */
+function Upcoming() {
+  const app = useApp();
+  const { ctx, hide } = app;
+  let ym = ctx.ym;
+  let items = commitments(ctx).left.map((i) => ({ key: i.kind + i.id, name: i.name, amount: i.amount, day: i.day || ctx.day, j: i.j }));
+  if (!items.length) {
+    ym = ymAdd(ctx.ym, 1);
+    items = billsDue(ctx, ym).map((b) => ({ key: 'b' + b.id, name: b.name, amount: b.iqd, day: Math.max(1, b.day || 1) }));
+    ctx.jams.filter((j) => !j.done && j.schedule.some((x) => x.ym === ym)).forEach((j) => items.push({ key: 'j' + j.id, name: j.name || 'الجمعية', amount: j.amount, day: j.dueDay || 1, j }));
+  }
+  if (!items.length) return null;
+  items.sort((a, b) => a.day - b.day);
+  const shown = items.slice(0, 3);
+  return (
+    <section className="onx-next span-6" aria-label="الجاية">
+      <div className="onx-head"><h2>الجاية</h2><button type="button" className="link" onClick={() => app.nav('activity')}>كل الفواتير</button></div>
+      <div className="onx-caps" role="list">
+        {shown.map((it, i) => {
+          const n = daysUntil(ctx.today, ym, Math.min(it.day, daysInMonth(ym)));
+          const step = it.j ? it.j.schedule.findIndex((x) => x.ym === ym) + 1 : 0;
+          const when = n <= 0 ? 'اليوم' : n === 1 ? 'باچر' : 'بعد ' + plural(n, 'يوم', 'يومين', 'أيام', 'يوم');
+          return (
+            <button key={it.key} type="button" role="listitem" className={cx('onx-cap', i === 0 && 'is-hot')} onClick={() => app.nav('activity')}>
+              <span className="onx-date"><b>{digits(String(it.day))}</b><small>{ymShort(ym)}</small></span>
+              <span className="onx-cap-text"><b>{it.name}</b><small>{(step ? 'الدفعة ' + digits(String(step)) + ' من ' + digits(String(it.j.N)) + ' · ' : '') + when}</small></span>
+              <span className="onx-cap-amt">{hide ? '•••' : fmt(it.amount)}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function Recent() {
+  const app = useApp();
+  const { ctx } = app;
+  const prev = ctx.stats[ymAdd(ctx.ym, -1)];
+  const txs = [...ctx.stats[ctx.ym].txs, ...(prev ? prev.txs : [])]
+    .sort((a, b) => (b.d + (b.t || '')).localeCompare(a.d + (a.t || '')) || (b.at || 0) - (a.at || 0)).slice(0, 4);
+  return (
+    <section className="onx-recent span-6" aria-label="آخر الحركات">
+      <div className="onx-head"><h2>آخر الحركات</h2><button type="button" className="link" onClick={() => app.nav('activity')}>الكل</button></div>
+      {txs.length ? <div className="onx-list" role="list">{txs.map((t) => <TxRow key={t.ym + t.id} t={t} />)}</div> : <p className="hint">ما سجلت شي لحد الآن.</p>}
+    </section>
+  );
+}
+
 
 function QuickAdd() {
   const app = useApp();
@@ -130,7 +339,7 @@ function QuickAdd() {
     setV(0); setNote(''); setCat('daily');
   };
   return (
-    <form className="card quick span-5" onSubmit={save} aria-label="تسجيل مصروف سريع">
+    <form className="card quick span-6" onSubmit={save} aria-label="تسجيل مصروف سريع">
       <label className="quick-title" htmlFor="q-amt">شكد صرفت؟</label>
       <div className="quick-field">
         <input id="q-amt" inputMode="numeric" autoComplete="off" value={v ? fmt(v) : ''} placeholder={digits('0')}
@@ -152,81 +361,18 @@ function QuickAdd() {
   );
 }
 
-function Week() {
-  const app = useApp();
-  const { ctx } = app;
-  const days = Array.from({ length: 7 }, (_, i) => addDays(ctx.today, i - 6));
-  const vals = days.map((d) => { const s = ctx.stats[ymOf(d)]; return s ? s.byDay[dayOf(d)] || 0 : 0; });
-  const max = Math.max(1, ...vals);
-  return (
-    <div className="week" role="list" aria-label={'آخر ' + digits('7') + ' أيام'}>
-      {days.map((d, i) => (
-        <button key={d} type="button" role="listitem" className={cx('wk', d === ctx.today && 'is-today')} onClick={() => app.nav('expenses', { ym: ymOf(d), day: dayOf(d) })}
-          aria-label={WEEKDAYS[weekday(d)] + ': ' + fmt(vals[i]) + ' د.ع'}>
-          <span className="wk-d">{WEEKDAYS_SHORT[weekday(d)]}</span>
-          <span className="wk-n">{digits(String(dayOf(d)))}</span>
-          <span className="wk-bar"><i style={{ height: Math.max(vals[i] ? 8 : 0, (vals[i] / max) * 100) + '%' }} /></span>
-          <span className="wk-v">{vals[i] ? compact(vals[i]) : '—'}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function Home() {
   const app = useApp();
-  const { ctx, hide } = app;
-  const s = ctx.stats[ctx.ym];
-  const cmp = compare(ctx);
-  const pl = plan(ctx);
-  const fc = forecast(ctx);
-  const inc = Math.max(s.inc, s.incExp);
-  const tgt = (inc * ctx.target) / 100;
-  const top = Object.entries(s.byCat).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const fresh = app.alerts.filter((a) => !app.seen[a.id]).slice(0, 2);
-  const cm = commitments(ctx);
-  const next = cm.left.filter((i) => i.day).sort((a, b) => a.day - b.day)[0];
-  const openDebts = ctx.debts.filter((d) => d.left > 0);
-  const lateDebts = openDebts.filter((d) => d.due && d.due < ctx.today).length;
+  const { ctx } = app;
   return (
-    <div className="page page-home">
-      <Header overline={WEEKDAYS[weekday(ctx.today)] + ' ' + digits(String(ctx.day)) + ' ' + ymName(ctx.ym)} title={<DuaTitle />} navTitle="الرئيسية" titleClass="is-dua" />
+    <div className="page page-home onx">
+      <Header overline={WEEKDAYS[weekday(ctx.today)] + ' ' + digits(String(ctx.day)) + ' ' + ymName(ctx.ym)} title={<DuaTitle />} navTitle="الرئيسية" titleClass="is-dua"
+        actions={<IconBtn icon="calc" label="الحاسبة" onClick={() => app.openSheet({ kind: 'calc' })} />} />
       <DemoBanner />
       <div className="grid">
         <Hero />
-        <div className="kpis span-7">
-          <Kpi label="واردات الشهر" icon="arrow-in" onClick={() => app.nav('income')}
-            foot={<><Bar v={s.inc} max={s.incExp || s.inc || 1} thin tone="pos" label="المقبوض من المتوقع" /><span>قبضت {pct(s.incExp ? (s.inc / s.incExp) * 100 : 100)} من المتوقع</span></>}>
-            <Amount v={s.inc} size="lg" hide={hide} />
-            {cmp.inc ? <Delta diff={cmp.inc.diff} p={cmp.inc.pct} good="up" label={'عن ' + ymName(cmp.prev)} /> : null}
-          </Kpi>
-          <Kpi label="مصاريف الشهر" icon="receipt" onClick={() => app.nav('expenses')}
-            foot={ctx.budget ? <><Bar v={s.exp} max={ctx.budget} thin tone={s.exp > ctx.budget ? 'acc' : undefined} label="من الميزانية" /><span>{pct((s.exp / ctx.budget) * 100)} من ميزانية {compact(ctx.budget)}</span></> : <span>المتوقع آخر الشهر {compact(fc.projExp)}</span>}>
-            <Amount v={s.exp} size="lg" hide={hide} />
-            {cmp.exp ? <Delta diff={cmp.exp.diff} p={cmp.exp.pct} good="down" label={'عن ' + ymName(cmp.prev)} /> : null}
-          </Kpi>
-          <Kpi label="الادخار" icon="jar" onClick={() => app.nav('savings')}
-            foot={<><Bar v={s.save} max={tgt || 1} thin tone="acc" label="من هدف الادخار" /><span>هدفك {pct(ctx.target)} = {compact(tgt)}</span></>}>
-            <Amount v={Math.max(0, s.save)} size="lg" hide={hide} />
-            <span className="kpi-note">{tgt ? pct(Math.min(999, (Math.max(0, s.save) / tgt) * 100)) + ' من الهدف' : 'حدد هدفك'}</span>
-          </Kpi>
-          <Kpi label="تكدر تصرف باليوم" icon="calendar" onClick={() => app.nav('advisor')}
-            foot={<span>باقي {plural(ctx.daysLeft + 1, 'يوم', 'يومين', 'أيام', 'يوم')} للشهر · بعد الفواتير والادخار</span>}>
-            <Amount v={pl.perDay} size="lg" hide={hide} tone={pl.perDay <= 0 ? 'acc' : null} />
-            {fc.projNet < 0 ? <span className="kpi-note warn">بهالمعدل يصير عجز {compact(-fc.projNet)}</span> : <span className="kpi-note">المتوقع يبقى {compact(fc.projNet)}</span>}
-          </Kpi>
-          <Kpi label="التزامات الشهر" icon="clock" className="kpi-commit" onClick={() => app.nav('activity')}
-            foot={cm.items.length ? <><Bar v={cm.paidAmt} max={cm.total || 1} thin tone="pos" label="المدفوع من الالتزامات" /><span>{cm.left.length ? 'باقي ' + digits(String(cm.left.length)) + ' من ' + digits(String(cm.items.length)) + (next ? ' · أقربها ' + next.name : '') : 'دفعت كلها هذا الشهر'}</span></> : <span>ضيف فواتيرك وأقساطك من البروفايل</span>}>
-            <Amount v={cm.leftAmt} size="lg" hide={hide} tone={cm.items.length && !cm.left.length ? 'pos' : null} />
-            <span className="kpi-note">{cm.left.length ? 'باقي تدفعه هذا الشهر' : cm.items.length ? 'ماكو شي باقي' : 'ماكو التزامات'}</span>
-          </Kpi>
-          <Kpi label="الديون" icon="debts" className="kpi-debts" onClick={() => app.nav('debts')}
-            foot={<><span className="kpi-total">لو سددوك كلهم يصير عندك <b>{hide ? '•••' : compact(ctx.balance + ctx.savingsIQD + ctx.jamHeld + ctx.owedToMe)}</b></span><span>{openDebts.length ? plural(openDebts.length, 'دين مفتوح', 'دينين مفتوحين', 'ديون مفتوحة', 'دين مفتوح') + (lateDebts ? ' · ' + digits(String(lateDebts)) + ' متأخر' : '') : 'ماكو ديون مفتوحة'}</span></>}>
-            <span className="kpi-pair"><small>عليّ</small><Amount v={ctx.iOwe} size="md" tone={ctx.iOwe > 0 ? 'acc' : null} hide={hide} /></span>
-            <span className="kpi-pair"><small>إلي</small><Amount v={ctx.owedToMe} size="md" tone={ctx.owedToMe > 0 ? 'pos' : null} hide={hide} /></span>
-          </Kpi>
-        </div>
-
+        <Today />
         {fresh.length ? (
           <div className="span-12 alert-strip">
             {fresh.map((a) => (
@@ -240,28 +386,13 @@ export function Home() {
             ))}
           </div>
         ) : null}
-
+        <MonthChart />
+        <Tiles />
+        <Upcoming />
         <QuickAdd />
-
-        <div className="card span-7 where-home">
-          <div className="card-head"><h2>{'آخر ' + digits('7') + ' أيام'}</h2><button type="button" className="link" onClick={() => app.nav('expenses')}>كل المصاريف</button></div>
-          <Week />
-          <div className="card-head sub"><h2>وين راحت فلوسك هذا الشهر</h2></div>
-          {top.length ? (
-            <div className="cat-bars">
-              {top.map(([id, v], i) => (
-                <button key={id} type="button" className={cx('cat-bar', i === 0 && 'is-top')} onClick={() => app.nav('expenses', { cat: id })}>
-                  <span className="cat-bar-ic"><Icon name={catIcon(ctx, id)} size={18} /></span>
-                  <span className="cat-bar-name">{catName(ctx, id)}</span>
-                  <span className="cat-bar-track"><i style={{ width: (v / top[0][1]) * 100 + '%' }} /></span>
-                  <span className="cat-bar-v">{hide ? '•••' : compact(v)}<small>{pct((v / Math.max(1, s.exp)) * 100)}</small></span>
-                </button>
-              ))}
-            </div>
-          ) : <p className="hint">ما سجلت مصاريف هذا الشهر لحد الآن.</p>}
-        </div>
-
+        <Recent />
       </div>
     </div>
   );
 }
+

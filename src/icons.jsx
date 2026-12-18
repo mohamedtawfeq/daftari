@@ -102,11 +102,13 @@ const I = {
   briefcase: { b: P('M5.75 7.5h12.5a2 2 0 0 1 2 2v8.75a2 2 0 0 1-2 2H5.75a2 2 0 0 1-2-2V9.5a2 2 0 0 1 2-2z'), l: P('M9.25 7.5V5.6c0-.75.6-1.35 1.35-1.35h2.8c.75 0 1.35.6 1.35 1.35v1.9'), k: P('M3.75 12.75h16.5') + D(12, 12.75, 1.25) },
   laptop: { b: P('M5.5 5.25h13a1.25 1.25 0 0 1 1.25 1.25v8.75H4.25V6.5A1.25 1.25 0 0 1 5.5 5.25z'), l: P('M2.75 17.75h18.5') },
   home2: { b: P(HOUSE) },
+  calc: { b: RR(5, 3, 14, 18, 3.5), l: P('M8.5 7.5h7'), k: D(9, 12) + D(12, 12) + D(15, 12) + D(9, 16) + D(12, 16) + D(15, 16) },
+  'back-del': { b: P('M9 5.5h10A1.5 1.5 0 0 1 20.5 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3.5 12z'), s: P('M11.5 9.5l5 5', 'M16.5 9.5l-5 5') },
 };
 
 export function Icon({ name, size = 22, stroke, className, label, fill }) {
   const d = I[name] || I.dots;
-  const sw = stroke || (size <= 16 ? 1.9 : size >= 28 ? 1.6 : 1.7);
+  const sw = stroke || (size <= 16 ? 1.7 : size >= 28 ? 1.4 : 1.5);
   const html = (d.b ? '<g class="ib">' + d.b + '</g>' : '') + (d.l ? '<g class="il">' + d.l + '</g>' : '')
     + (d.s ? '<g class="is">' + d.s + '</g>' : '') + (d.k ? '<g class="ik">' + d.k + '</g>' : '');
   return h('svg', {

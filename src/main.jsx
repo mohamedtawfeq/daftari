@@ -11,6 +11,7 @@ import { reduceMotion } from './util.js';
 import { Sidebar, TabBar, NAV, Ambient } from './shell.jsx';
 import { AddSheet, AlertsSheet, EditSheet } from './sheets.jsx';
 import { PhotoSheet } from './photo.jsx';
+import { CalcSheet } from './calculator.jsx';
 import { whenGoogleReady } from './google.js';
 import { startFirebase, isFirebase, firebaseAuth, onFirebaseAuth } from './firebase.js';
 import { Login } from './login.jsx';
@@ -173,6 +174,7 @@ function App() {
         <EditSheet />
         <AlertsSheet />
         <PhotoSheet />
+        <CalcSheet />
         <ToastHost />
       </div>
     </AppCtx.Provider>
