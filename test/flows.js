@@ -27,17 +27,21 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   console.log('\n[0] home = key numbers; commitments and all movements on الحركات; debt history');
   let { page, errors } = await openApp(browser, { size: 'phone', wait: 900, extra: quiet });
   const num = (s) => Number(String(s).replace(/[^0-9.]/g, '')) || 0;
-  ok((await page.locator('.page-home .kpi').count()) === 6, '6 number tiles on home');
-  ok((await page.locator('.page-home .recent, .page-home .bills').count()) === 0, 'no lists left on home');
-  const bal = num(await page.locator('.hero .amt-num').first().innerText());
-  await sleep(page, 800);
-  const bal2 = num(await page.locator('.hero .amt-num').first().innerText());
-  const plus = num(await page.locator('.hero-plus .hp-main .amt-num').innerText());
-  const parts = await page.locator('.hero-plus .hp-part b').allInnerTexts();
-  ok(parts.length === 2 && plus === bal2 + parts.reduce((a, x) => a + num(x), 0), 'لو قبضت = balance ' + bal2 + ' + ' + parts.join(' ') + ' = ' + plus);
-  const debtTile = await page.locator('.kpi-debts').innerText();
-  ok(debtTile.includes(parts[0].replace('+', '')), 'debts tile shows what is owed to you: ' + debtTile.replace(/\n/g, ' '));
-  await page.locator('.kpi-commit').click();
+  ok((await page.locator('.page-home .onx-hero .onx-day').count()) >= 28, 'balance card has a column per day');
+  const bal = num(await page.locator('.onx-hero .amt-num').first().innerText());
+  await page.locator('.onx-seg-b', { hasText: 'الكاملة' }).click();
+  await sleep(page, 1200);
+  const full = num(await page.locator('.onx-hero .amt-num').first().innerText());
+  ok(full > bal, 'الكاملة (' + full + ') is more than السيولة (' + bal + ')');
+  const debtTile = await page.locator('.onx-tile', { hasText: 'الديون' }).innerText();
+  ok(/تطلب/.test(debtTile) && /عليك/.test(debtTile), 'debts tile: ' + debtTile.replace(/\n/g, ' '));
+  await page.locator('.navbar-actions .iconbtn[aria-label="الحاسبة"]').click();
+  await sleep(page, 400);
+  for (const k of ['1', '2', '×', '3']) await page.locator('.calc .calc-k', { hasText: k }).first().click();
+  ok((await page.locator('.calc-res').innerText()).includes('36'), 'calculator: 12 × 3 = 36');
+  await page.locator('.calc-x').click();
+  await sleep(page, 300);
+  await page.evaluate(() => { location.hash = 'activity'; });
   await sleep(page, 700);
   ok((await page.locator('.commits').count()) === 1 && (await page.locator('.activity').count()) === 1, 'commitments tile opens الحركات');
   const lap = page.locator('.commits .bill', { hasText: 'قسط اللابتوب' });
@@ -64,7 +68,7 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
     const m = await o.page.evaluate(() => {
       const h = document.querySelector('.phead-title.is-dua'); const d = h && h.querySelector('.dua');
       const over = document.querySelector('.phead-over');
-      return h && d ? { h: h.getBoundingClientRect().height, room: h.clientWidth, w: d.getBoundingClientRect().width, fs: parseFloat(getComputedStyle(d).fontSize), text: d.textContent, overTop: over.getBoundingClientRect().top, heroTop: document.querySelector('.hero').getBoundingClientRect().top } : null;
+      return h && d ? { h: h.getBoundingClientRect().height, room: h.clientWidth, w: d.getBoundingClientRect().width, fs: parseFloat(getComputedStyle(d).fontSize), text: d.textContent, overTop: over.getBoundingClientRect().top, heroTop: document.querySelector('.onx-hero').getBoundingClientRect().top } : null;
     });
     ok(m && Math.abs(m.h - 42.5) < 0.6 && m.w <= m.room + 1 && m.fs >= 12 && m.fs <= 24, size + ': box ' + (m && m.h) + 'px, text ' + (m && Math.round(m.w)) + '/' + (m && m.room) + 'px at ' + (m && m.fs) + 'px');
     ok((await o.page.evaluate(() => getComputedStyle(document.querySelector('.dua')).fontWeight)) === '400', size + ': regular weight');
@@ -131,8 +135,11 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   ok((await page.locator('.sheet').count()) === 0, 'sheet closed');
 
   console.log('\n[3] income from the hero, then the savings offer');
-  await page.locator('.hero .ha', { hasText: 'وارد' }).click();
+  await page.evaluate(() => { location.hash = 'home'; });
+  await sleep(page, 500);
+  await page.locator('.fab').click();
   await page.waitForSelector('.sheet .keypad');
+  await page.locator('.sheet .seg-opt', { hasText: 'وارد' }).first().click();
   await page.locator('.sheet .chips-scroll .chip', { hasText: 'Fajr Group' }).click();
   await pad(page, ['6', '2', '5', '000']);
   await page.locator('.sheet-foot button', { hasText: 'سجّل الوارد' }).click();
@@ -223,7 +230,7 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   await page.evaluate(() => { location.hash = 'debts'; });
   await sleep(page, 500);
   const ahmed = page.locator('.debt', { hasText: 'أحمد' });
-  await ahmed.locator('button', { hasText: 'سجّل دفعة' }).click();
+  await ahmed.locator('button', { hasText: 'رجّعلي دفعة' }).click();
   await page.waitForSelector('.sheet .keypad');
   await pad(page, ['5', '0', '000']);
   await page.locator('.sheet-foot button', { hasText: 'سجّل الدفعة' }).click();

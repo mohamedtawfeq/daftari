@@ -71,11 +71,11 @@ async function openGoogle(browser, env, opts = {}) {
   env.run('api_load');
   env.run('api_apply', JSON.stringify(seedOps(seed)));
   const ref = await openApp(browser, { size: 'phone', wait: 1200, extra: quiet });
-  const refHero = await ref.page.locator('.hero .amt-num').first().innerText();
+  const refHero = await ref.page.locator('.onx-hero .amt-num').first().innerText();
   await ref.ctx.close();
   let { ctx, page, errors, state } = await openGoogle(browser, env);
   await page.waitForSelector('.page-home', { timeout: 5000 });
-  const hero = await page.locator('.hero .amt-num').first().innerText();
+  const hero = await page.locator('.onx-hero .amt-num').first().innerText();
   ok(hero === refHero, 'balance ' + hero + ' = ' + refHero);
   ok(/محفوظ بـ Google Sheets/.test(await page.locator('.sync').first().innerText()), 'badge: ' + (await page.locator('.sync').first().innerText()));
   let li = await layoutIssues(page);
