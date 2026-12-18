@@ -22,7 +22,9 @@ function setStatus(s) {
 export function onBackupStatus(fn) { subs.add(fn); return () => subs.delete(fn); }
 
 export function parseLink(code) {
-  const m = /^\s*([A-Za-z0-9_-]{20,120})\.([0-9a-f]{32,128})\s*$/.exec(String(code || ''));
+  // Tolerant: the owner may paste the whole log line, or a code wrapped over lines.
+  const s = String(code || '').replace(/\s+/g, '');
+  const m = /(?:^|[^A-Za-z0-9_-])([A-Za-z0-9_-]{20,120})\.([0-9a-f]{32,128})(?![0-9a-f])/.exec(s);
   return m ? { dep: m[1], token: m[2] } : null;
 }
 
