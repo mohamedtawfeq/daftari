@@ -340,7 +340,7 @@ export function EditSheet() {
     body = (
       <>
         <p className="hint">بعد كل تعديل، بـ20 ثانية، تنرسل نسخة من كل بياناتك لشيت «نظام حساباتي» بحساب Google مالتك، كجداول تكدر تقراها. النسخة بس للقراءة: التعديل بالشيت ما يرجع للتطبيق. وإذا بياناتك نقصت فجأة كلش، ما تنكتب فوق النسخة إلا توافق.</p>
-        <TextField id="sb-link" label="رمز الربط" value={form.link || ''} onChange={set('link')} placeholder="الصق الرمز من Apps Script" />
+        <TextField id="sb-link" label="رمز الربط" value={form.link || ''} onChange={set('link')} placeholder="الصق الرمز من Apps Script" maxLength={600} />
         {!okCode ? <p className="hint warn">هذا مو شكل رمز الربط.</p> : null}
       </>
     );
