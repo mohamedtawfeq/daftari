@@ -345,8 +345,10 @@ export function EditSheet() {
       </>
     );
     onSave = () => {
-      const link = String(form.link || '').trim();
-      if (link && !parseLink(link)) { toast('رمز الربط مو صحيح', { tone: 'warn', icon: 'alert' }); return false; }
+      const raw = String(form.link || '').trim();
+      const p = raw ? parseLink(raw) : null;
+      if (raw && !p) { toast('رمز الربط مو صحيح', { tone: 'warn', icon: 'alert' }); return false; }
+      const link = p ? p.dep + '.' + p.token : '';
       patchProfile({ sheetBackup: link ? { link } : null });
       toast(link ? 'انربط. أول نسخة تنرسل خلال ثواني' : 'انشال الربط', { icon: 'table' });
       if (link) setTimeout(() => backupNow(false), 1500);

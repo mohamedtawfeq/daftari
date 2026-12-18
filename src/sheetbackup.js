@@ -22,8 +22,9 @@ function setStatus(s) {
 export function onBackupStatus(fn) { subs.add(fn); return () => subs.delete(fn); }
 
 export function parseLink(code) {
-  // Tolerant: the owner may paste the whole log line, or a code wrapped over lines.
-  const s = String(code || '').replace(/\s+/g, '');
+  // Tolerant: the owner may paste the whole log line (Arabic text, timestamp,
+  // hidden RTL marks, line breaks). Keep printable ASCII only, then find the code.
+  const s = String(code || '').replace(/[^\x21-\x7E]/g, '');
   const m = /(?:^|[^A-Za-z0-9_-])([A-Za-z0-9_-]{20,120})\.([0-9a-f]{32,128})(?![0-9a-f])/.exec(s);
   return m ? { dep: m[1], token: m[2] } : null;
 }
