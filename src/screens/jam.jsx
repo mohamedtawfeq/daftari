@@ -3,7 +3,7 @@
 const { createElement: h, Fragment } = React;
 import { Icon } from '../icons.jsx';
 import { useApp } from '../appctx.js';
-import { Btn, IconBtn, toast, cx } from '../ui.jsx';
+import { Btn, IconBtn, Check, toast, cx } from '../ui.jsx';
 import { srcName } from '../calc.js';
 import { putTx, addTx } from '../store.js';
 import { fmt, digits, ymLabel, ymShort, ymOf, plural, compact, roundTo, nowTime, todayISO, daysInMonth, ltr } from '../util.js';
@@ -190,10 +190,10 @@ export function JamRows() {
           <span className={cx('tx-sub', isTurn && 'pos')}>{isTurn ? 'هذا الشهر دورك: تستلم ' + (hide ? '•••' : fmt(j.pot)) : (j.thisPaid ? 'انستقطع' : 'يوم ' + digits(String(j.dueDay))) + ' · باقي ' + M(j.left)}</span>
         </button>
         {j.thisPaid
-          ? <span className="bill-done"><Icon name="check-circle" size={20} fill /></span>
+          ? <Check on label={j.name} />
           : <span className="amt amt-md"><span className="amt-num" dir="ltr">{hide ? '•••' : fmt(j.amount)}</span><span className="amt-cur">د.ع</span></span>}
         {isTurn ? <Btn size="sm" kind="primary" onClick={() => receiveJam(app, j)}>استلمتها</Btn>
-          : !j.thisPaid ? <Btn size="sm" onClick={() => { const id = payJam(ctx, j, ctx.ym); toast('انسجل قسط «' + j.name + '»', { icon: 'jamiya', action: 'تراجع', run: () => putTx(ctx.ym, id, null) }); }}>دفعت</Btn> : null}
+          : !j.thisPaid ? <Check label={j.name} onClick={() => { const id = payJam(ctx, j, ctx.ym); toast('انسجل قسط «' + j.name + '»', { icon: 'jamiya', action: 'تراجع', run: () => putTx(ctx.ym, id, null) }); }} /> : null}
       </div>
     );
   });

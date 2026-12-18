@@ -4,7 +4,7 @@
 const { createElement: h, Fragment, useState, useMemo } = React;
 import { Icon } from '../icons.jsx';
 import { useApp } from '../appctx.js';
-import { Amount, Btn, Bar, Chip, MonthSwitch, toast, cx } from '../ui.jsx';
+import { Amount, Btn, Bar, Chip, MonthSwitch, Check, toast, cx } from '../ui.jsx';
 import { Header, DemoBanner } from '../shell.jsx';
 import { TxRow } from './common.jsx';
 import { JamRows } from './jam.jsx';
@@ -66,7 +66,7 @@ export function Commitments() {
                 <span className="tx-ic"><Icon name={b.icon || 'receipt'} size={20} /></span>
                 <span className="tx-text"><span className="tx-title">{b.name}</span><span className={cx('tx-sub', !i.paid && (b.day || 1) < ctx.day && 'warn')}>{'فاتورة · ' + (i.paid ? 'دفعتها' : when((b.day || 1) - ctx.day)) + (b.monthsLeft ? ' · باقي ' + plural(b.monthsLeft, 'شهر', 'شهرين', 'أشهر', 'شهر') : '') + (b.variable && !i.paid ? ' · تقريباً' : '')}</span></span>
                 <Amount v={i.paid ? i.b.paidAmt : b.amount} cur={i.paid ? 'IQD' : b.cur || 'IQD'} hide={hide} />
-                {i.paid ? <span className="bill-done"><Icon name="check-circle" size={20} fill /></span> : <Btn size="sm" onClick={() => payBill(b)}>دفعت</Btn>}
+                <Check on={i.paid} label={b.name} onClick={() => payBill(b)} />
               </div>
             );
           }
@@ -79,7 +79,7 @@ export function Commitments() {
                 <span className="tx-sub">{'قسط دين · ' + (i.paid ? 'دفعت قسط هذا الشهر' : i.paidAmt ? 'دفعت ' + (hide ? '•••' : fmt(i.paidAmt)) : 'باقي من الدين ' + (hide ? '•••' : fmt(i.d.left)))}</span>
               </button>
               <Amount v={i.paid ? i.amount : left} hide={hide} />
-              {i.paid ? <span className="bill-done"><Icon name="check-circle" size={20} fill /></span> : <Btn size="sm" onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: i.id, amount: left })}>دفعت</Btn>}
+              <Check on={i.paid} label={i.name} onClick={() => app.openAdd({ type: 'debt', mode: 'repay', debt: i.id, amount: left })} />
             </div>
           );
         })}

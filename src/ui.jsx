@@ -430,3 +430,10 @@ export function TextField({ id, label, value, onChange, placeholder, multiline, 
     </label>
   );
 }
+
+/** A checklist tick: an empty ring to tap when you've paid, an ember tick once it's paid. */
+export function Check({ on, label, onClick }) {
+  if (on) return <span className="chk is-on" role="img" aria-label={'دفعت ' + label}><Icon name="check" size={16} stroke={2.4} /></span>;
+  return <button type="button" className="chk" aria-label={'علّم «' + label + '» مدفوعة'} onClick={onClick} />;
+}
+

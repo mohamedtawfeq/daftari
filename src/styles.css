@@ -1232,3 +1232,14 @@ button.onx-card { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* checklist ticks for bills, جمعية and installments */
+.chk { flex: none; width: 30px; height: 30px; border-radius: 50%; padding: 0; display: grid; place-items: center; border: 1.5px solid rgba(255, 255, 255, 0.28); background: transparent; color: #1a0b03; transition: border-color 0.2s, background-color 0.2s, transform 0.18s var(--ease); position: relative; }
+.chk::before { content: ''; position: absolute; inset: -8px; }
+.chk:hover { border-color: var(--acc-2); }
+.chk:active { transform: scale(0.9); }
+.chk.is-on { border: 0; background: radial-gradient(circle at 50% 30%, #ffb27a, #ff6b2c 70%); box-shadow: 0 0 12px rgba(255, 107, 44, 0.55); animation: chk-in 0.35s var(--spring) both; }
+@keyframes chk-in { from { transform: scale(0.6); } }
+.bill.is-paid { opacity: 1; }
+.bill.is-paid .tx-title { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); color: var(--text-2); }
+.bill.is-paid .amt { color: var(--text-2); }

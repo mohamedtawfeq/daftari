@@ -176,11 +176,11 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   await sleep(page, 500);
   const billRow = page.locator('.bill', { hasText: 'انترنت البيت' });
   ok((await billRow.count()) === 1, 'internet bill listed');
-  await billRow.locator('button', { hasText: 'دفعت' }).click();
+  await billRow.locator('button.chk').click();
   await sleep(page, 300);
   t = await fresh(page);
   ok(t.bill === 'net' && t.a === 35000, 'stored bill tx for net 35,000');
-  ok((await page.locator('.bill.is-paid', { hasText: 'انترنت البيت' }).count()) === 1 && (await page.locator('.bill', { hasText: 'انترنت البيت' }).locator('button', { hasText: 'دفعت' }).count()) === 0, 'bill now shows as paid');
+  ok((await page.locator('.bill.is-paid', { hasText: 'انترنت البيت' }).count()) === 1 && (await page.locator('.bill', { hasText: 'انترنت البيت' }).locator('button.chk').count()) === 0, 'bill now shows as paid');
 
   console.log('\n[6] edit and delete a transaction');
   const row = page.locator('.activity .tx').first();
