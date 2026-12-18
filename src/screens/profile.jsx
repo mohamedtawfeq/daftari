@@ -161,7 +161,7 @@ export function Profile() {
           <div id="grp-bills">
             <Group header="الفواتير الشهرية" footer="تطلع بالرئيسية قبل موعدها، وبضغطة «دفعت» تنسجل.">
               {ctx.bills.map((b) => (
-                <Row key={b.id} icon={b.icon || 'receipt'} title={b.name} sub={'يوم ' + digits(String(b.day || 1)) + ((b.every || 1) > 1 ? ' · كل شهرين' : ' · كل شهر')}
+                <Row key={b.id} icon={b.icon || 'receipt'} title={b.name} sub={'يوم ' + digits(String(b.day || 1)) + ((b.every || 1) > 1 ? ' · كل شهرين' : ' · كل شهر') + (b.months ? ' · ' + plural(b.months, 'شهر', 'شهرين', 'أشهر', 'شهر') + ' من ' + ymLabel(b.start || ctx.ym) : '') + (b.variable ? ' · متغيرة' : '')}
                   value={b.cur === 'USD' ? fmtUSD(b.amount) + '$' : compact(b.amount)} chevron onClick={() => app.openEdit('bill', b.id, p.bills[b.id])} />
               ))}
               <Row icon="plus" iconTone="acc" title="أضف فاتورة" onClick={() => app.openEdit('bill', null, { cat: 'bills-home', cur: 'IQD', every: 1, day: 1 })} />

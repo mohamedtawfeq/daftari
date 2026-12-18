@@ -37,6 +37,8 @@ export function Commitments() {
   const rows = cm.items.filter((i) => i.kind !== 'jam').sort((a, b) => (a.paid - b.paid) || ((a.day || 99) - (b.day || 99)));
   const hasJam = cm.items.some((i) => i.kind === 'jam');
   const payBill = (b) => {
+    // A bill whose amount changes (the generator) asks for this month's figure.
+    if (b.variable) { app.openAdd({ type: 'exp', amount: b.amount, cur: b.cur || 'IQD', cat: b.cat || 'bills-home', bill: b.id, note: b.name }); return; }
     const tx = { k: 'exp', a: b.amount, c: b.cur || 'IQD', cat: b.cat || 'bills-home', n: b.name, bill: b.id, d: ctx.today, t: nowTime() };
     if (tx.c === 'USD') tx.r = ctx.rate;
     addTx(tx).then((id) => toast('انسجلت «' + b.name + '»', { icon: 'receipt', action: 'تراجع', run: () => putTx(ctx.ym, id, null) }));
@@ -62,8 +64,8 @@ export function Commitments() {
             return (
               <div key={'b-' + b.id} className={cx('bill', i.paid && 'is-paid')} role="listitem">
                 <span className="tx-ic"><Icon name={b.icon || 'receipt'} size={20} /></span>
-                <span className="tx-text"><span className="tx-title">{b.name}</span><span className={cx('tx-sub', !i.paid && (b.day || 1) < ctx.day && 'warn')}>{'فاتورة · ' + (i.paid ? 'دفعتها' : when((b.day || 1) - ctx.day))}</span></span>
-                <Amount v={b.amount} cur={b.cur || 'IQD'} hide={hide} />
+                <span className="tx-text"><span className="tx-title">{b.name}</span><span className={cx('tx-sub', !i.paid && (b.day || 1) < ctx.day && 'warn')}>{'فاتورة · ' + (i.paid ? 'دفعتها' : when((b.day || 1) - ctx.day)) + (b.monthsLeft ? ' · باقي ' + plural(b.monthsLeft, 'شهر', 'شهرين', 'أشهر', 'شهر') : '') + (b.variable && !i.paid ? ' · تقريباً' : '')}</span></span>
+                <Amount v={i.paid ? i.b.paidAmt : b.amount} cur={i.paid ? 'IQD' : b.cur || 'IQD'} hide={hide} />
                 {i.paid ? <span className="bill-done"><Icon name="check-circle" size={20} fill /></span> : <Btn size="sm" onClick={() => payBill(b)}>دفعت</Btn>}
               </div>
             );

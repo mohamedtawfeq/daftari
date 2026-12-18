@@ -397,12 +397,24 @@ export function EditSheet() {
         <MoneyField id="bill-amt" label="المبلغ" cur={form.cur || 'IQD'} value={form.amount || 0} onChange={set('amount')} />
         <label className="field" htmlFor="bill-day"><span className="field-label">يوم الاستحقاق</span><span className="field-box"><input id="bill-day" inputMode="numeric" value={form.day ? digits(String(form.day)) : ''} placeholder={digits('1')} onChange={(e) => set('day')(Math.max(1, Math.min(31, Math.round(parseNum(e.target.value)) || 1)))} /></span></label>
         <Seg label="تتكرر" options={[{ value: 1, label: 'كل شهر' }, { value: 2, label: 'كل شهرين' }]} value={form.every || 1} onChange={set('every')} />
+        <div className="row-inline"><span>المبلغ يتغير كل شهر<small className="hint-inline">مثل المولدة: تكتب المبلغ الصحيح وقت تدفع</small></span><Toggle on={!!form.variable} onChange={set('variable')} label="مبلغ متغير" /></div>
+        <Seg label="تستمر" options={[{ value: 'always', label: 'دائماً' }, { value: 'temp', label: 'لعدد أشهر' }]} value={form.months ? 'temp' : 'always'}
+          onChange={(v) => setForm((f) => Object.assign({}, f, v === 'temp' ? { months: f.months || 6, start: f.start || ctx.ym } : { months: 0 }))} />
+        {form.months ? (
+          <>
+            <div className="two">
+              <Stepper id="bill-months" label="كم شهر" value={form.months} min={1} max={120} onChange={set('months')} />
+              <label className="field" htmlFor="bill-start"><span className="field-label">من شهر</span><span className="field-box"><input id="bill-start" type="month" value={form.start || ctx.ym} onChange={(e) => e.target.value && set('start')(e.target.value)} /></span></label>
+            </div>
+            <p className="hint">تخلص بـ{ymLabel(ymAdd(form.start || ctx.ym, form.months - 1))}، وبعدها تختفي من التزاماتك وحدها.</p>
+          </>
+        ) : null}
       </>
     );
     onSave = () => {
       if (!String(form.name || '').trim() || !form.amount) { toast('اكتب الاسم والمبلغ', { tone: 'warn', icon: 'alert' }); return false; }
       const id = cfg.id || 'b' + Date.now().toString(36);
-      patchProfile({ bills: { [id]: { name: form.name.trim(), cat: form.cat || 'bills-home', cur: form.cur || 'IQD', amount: form.amount, day: form.day || 1, every: form.every || 1, icon: form.icon || 'receipt' } } });
+      patchProfile({ bills: { [id]: { name: form.name.trim(), cat: form.cat || 'bills-home', cur: form.cur || 'IQD', amount: form.amount, day: form.day || 1, every: form.every || 1, icon: form.icon || 'receipt', variable: !!form.variable, months: form.months || 0, start: form.months ? form.start || ctx.ym : '' } } });
       toast('انحفظت «' + form.name.trim() + '»', { icon: 'receipt' });
       return true;
     };

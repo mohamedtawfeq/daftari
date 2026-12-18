@@ -237,7 +237,12 @@ export function compare(ctx, ym = ctx.ym) {
 /** Bills due in a month: monthly ones always, an every-N one when N months have passed since it was last paid. */
 export function billsDue(ctx, ym) {
   const s = ctx.stats[ym];
-  return ctx.bills.map((b) => {
+  return ctx.bills.filter((b) => {
+    // A temporary bill (an installment, a subscription with an end) only runs from its start for its months.
+    if (!b.months) return true;
+    const start = /^\d{4}-\d{2}$/.test(b.start || '') ? b.start : ym;
+    return ym >= start && ym <= ymAdd(start, b.months - 1);
+  }).map((b) => {
     const every = Math.max(1, Math.round(b.every || 1));
     const paidAmt = (s && s.billsPaid[b.id]) || 0;
     let due = every === 1 || paidAmt > 0;
@@ -246,7 +251,8 @@ export function billsDue(ctx, ym) {
       for (let i = 1; i < every; i++) { const m = ctx.stats[ymAdd(ym, -i)]; if (m && m.billsPaid[b.id]) { due = false; break; } }
     }
     const iqd = b.cur === 'USD' ? b.amount * ctx.rate : b.amount;
-    return Object.assign({}, b, { iqd, paid: paidAmt > 0, paidAmt, due });
+    const end = b.months ? ymAdd(/^\d{4}-\d{2}$/.test(b.start || '') ? b.start : ym, b.months - 1) : null;
+    return Object.assign({}, b, { iqd, paid: paidAmt > 0, paidAmt, due, end, monthsLeft: end ? ymDiff(ym, end) + 1 : null });
   }).filter((b) => b.due);
 }
 

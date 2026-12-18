@@ -647,6 +647,7 @@ button.card { text-align: start; color: inherit; font: inherit; }
 .iso-head b { font-size: 16px; font-weight: 800; }
 .iso-head span { color: var(--text-2); font-size: 13px; line-height: 1.6; }
 .debt.is-iso { border-style: dashed; }
+.hint-inline { display: block; color: var(--text-2); font-size: 12px; font-weight: 400; }
 .old-debt { margin-top: 2px; }
 .old-debt > span { display: grid; gap: 2px; }
 .old-debt small { color: var(--text-2); font-size: 12px; }
