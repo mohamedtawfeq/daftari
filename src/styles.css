@@ -1243,3 +1243,5 @@ button.onx-card { cursor: pointer; }
 .bill.is-paid { opacity: 1; }
 .bill.is-paid .tx-title { text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, 0.35); color: var(--text-2); }
 .bill.is-paid .amt { color: var(--text-2); }
+.commit-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.onx-bills { border-radius: 30px; }

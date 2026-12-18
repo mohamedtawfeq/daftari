@@ -29,7 +29,7 @@ function when(left) {
   return left === 0 ? 'اليوم' : 'بعد ' + plural(left, 'يوم', 'يومين', 'أيام', 'يوم');
 }
 
-export function Commitments() {
+export function Commitments({ className = 'span-5' }) {
   const app = useApp();
   const { ctx, hide } = app;
   const cm = commitments(ctx);
@@ -44,7 +44,7 @@ export function Commitments() {
     addTx(tx).then((id) => toast('انسجلت «' + b.name + '»', { icon: 'receipt', action: 'تراجع', run: () => putTx(ctx.ym, id, null) }));
   };
   return (
-    <div className="card span-5 bills commits">
+    <div className={cx('card bills commits', className)}>
       <div className="card-head"><h2>التزامات هذا الشهر</h2><button type="button" className="link" onClick={() => app.nav('profile', { focus: 'bills' })}>إدارة الفواتير</button></div>
       {cm.items.length ? (
         <div className="commit-sum">
@@ -84,7 +84,12 @@ export function Commitments() {
           );
         })}
       </div>
-      {!cm.items.length ? <p className="hint">ما عندك فواتير ثابتة أو أقساط. ضيفها من البروفايل حتى ننبهك بموعدها.</p> : null}
+      {!cm.items.length ? (
+        <div className="commit-empty">
+          <p className="hint">ما عندك فواتير ثابتة أو أقساط بعد. ضيفها (الإيجار، النت، المولدة، الاشتراكات، الأقساط) وتطلع هنا قائمة تشيّكها كل شهر.</p>
+          <Btn size="md" kind="primary" icon="plus" onClick={() => app.openEdit('bill', null, { cat: 'bills-home', cur: 'IQD', every: 1, day: 1 })}>أضف فاتورة</Btn>
+        </div>
+      ) : null}
     </div>
   );
 }

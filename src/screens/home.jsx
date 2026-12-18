@@ -6,6 +6,7 @@ import { useApp } from '../appctx.js';
 import { Amount, Ticker, Btn, Chip, IconBtn, toast, cx } from '../ui.jsx';
 import { Header, DemoBanner, SyncBadge } from '../shell.jsx';
 import { TxRow } from './common.jsx';
+import { Commitments } from './activity.jsx';
 import { useCategoryOrder } from '../sheets.jsx';
 import { plan, forecast, commitments, billsDue, catName, txIQD } from '../calc.js';
 import { addTx, putTx, markSeen } from '../store.js';
@@ -275,9 +276,11 @@ function daysUntil(today, ym, day) {
 function Upcoming() {
   const app = useApp();
   const { ctx, hide } = app;
+  // This month's bills sit in the checklist above; this only looks ahead once they're all paid.
+  if (commitments(ctx).left.length) return null;
   let ym = ctx.ym;
-  let items = commitments(ctx).left.map((i) => ({ key: i.kind + i.id, name: i.name, amount: i.amount, day: i.day || ctx.day, j: i.j }));
-  if (!items.length) {
+  let items = [];
+  {
     ym = ymAdd(ctx.ym, 1);
     items = billsDue(ctx, ym).map((b) => ({ key: 'b' + b.id, name: b.name, amount: b.iqd, day: Math.max(1, b.day || 1) }));
     ctx.jams.filter((j) => !j.done && j.schedule.some((x) => x.ym === ym)).forEach((j) => items.push({ key: 'j' + j.id, name: j.name || 'الجمعية', amount: j.amount, day: j.dueDay || 1, j }));
@@ -388,6 +391,7 @@ export function Home() {
         ) : null}
         <MonthChart />
         <Tiles />
+        <Commitments className="span-6 onx-bills" />
         <Upcoming />
         <QuickAdd />
         <Recent />
