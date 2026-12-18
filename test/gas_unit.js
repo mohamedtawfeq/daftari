@@ -269,5 +269,13 @@ env = makeEnv({ props: { BACKUP_DEPLOYMENT: 'DEP' } });
 const code = env.run('backupCode');
 ok(/^DEP\.[0-9a-f]{64}$/.test(code) && env.props.BACKUP_TOKEN === code.split('.')[1], 'code = deployment.secret, secret made once');
 
+console.log('\n[18] the public backup version exposes nothing else');
+env = makeEnv({ props: { BACKUP_TOKEN: 'sekret' } });
+require('vm').runInContext('PUBLIC_BACKUP_ONLY = true', env.ctx);
+const threw = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+ok(env.run('doGet').html === '', 'no app page');
+ok(threw(() => env.run('api_load')) && threw(() => env.run('api_apply', '[]')) && threw(() => env.run('api_ai', '{}')), 'no data calls');
+ok(JSON.parse(env.run('doPost', { postData: { contents: JSON.stringify({ token: 'sekret', data: snap }) } }).text).ok, 'backup still accepted');
+
 console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

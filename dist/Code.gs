@@ -16,6 +16,13 @@
  */
 
 var APP_TITLE = 'دفتري';
+/**
+ * The backup deployment («نسخة احتياطية من تطبيق Firebase») is open to anyone, so it is created from a
+ * version saved with this set to true: in that version only doPost works, the app page and all
+ * api_* calls refuse. The private deployment always runs a version with false. Keep false here.
+ */
+var PUBLIC_BACKUP_ONLY = false;
+function privateOnly_() { if (PUBLIC_BACKUP_ONLY) throw new Error('not here'); }
 var FILE_NAME = 'نظام حساباتي'; // اسم ملف الشيت، والأرشيف ينسمّى «نظام حساباتي — أرشيف <التاريخ>»
 var TAB = { tx: 'الحركات', sum: 'الملخص', debts: 'الديون', plan: 'خطة الواردات', sys: '_النظام' };
 
@@ -46,6 +53,7 @@ var DIR_OF = invert_(DIRS);
 /* ───────────────────────── entry points ───────────────────────── */
 
 function doGet() {
+  if (PUBLIC_BACKUP_ONLY) return HtmlService.createHtmlOutput('');
   withLock_(ensure_);
   var html = remoteIndex_();
   var out = html ? HtmlService.createHtmlOutput(html) : HtmlService.createHtmlOutputFromFile('Index');
@@ -127,6 +135,7 @@ function tidyUp() {
 
 /** Called by the app: everything it needs, in the shape it keeps in memory. */
 function api_load() {
+  privateOnly_();
   return withLock_(function () {
     ensure_();
     var st = read_();
@@ -205,6 +214,7 @@ function backupCode() {
 
 /** Called by the app with a list of changes, applied in order. */
 function api_apply(json) {
+  privateOnly_();
   var ops = [];
   try { ops = JSON.parse(json) || []; } catch (e) { ops = []; }
   if (!Array.isArray(ops)) ops = [];

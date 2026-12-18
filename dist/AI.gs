@@ -23,6 +23,7 @@ function aiReady_() {
 
 /** Called by the app's advisor: { input: text | [{role, content}], json: bool } → { text, truncated } */
 function api_ai(json) {
+  if (typeof privateOnly_ === 'function') privateOnly_();
   var props = PropertiesService.getScriptProperties();
   var gemini = props.getProperty('GEMINI_API_KEY');
   var claude = props.getProperty('ANTHROPIC_API_KEY');
