@@ -84,12 +84,10 @@ export function Commitments({ className = 'span-5' }) {
           );
         })}
       </div>
-      {!cm.items.length ? (
-        <div className="commit-empty">
-          <p className="hint">ما عندك فواتير ثابتة أو أقساط بعد. ضيفها (الإيجار، النت، المولدة، الاشتراكات، الأقساط) وتطلع هنا قائمة تشيّكها كل شهر.</p>
-          <Btn size="md" kind="primary" icon="plus" onClick={() => app.openEdit('bill', null, { cat: 'bills-home', cur: 'IQD', every: 1, day: 1 })}>أضف فاتورة</Btn>
-        </div>
-      ) : null}
+      <div className="commit-empty">
+        {!cm.items.length ? <p className="hint">ما عندك فواتير ثابتة أو أقساط بعد. ضيفها (الإيجار، النت، المولدة، الاشتراكات، الأقساط) وتطلع هنا قائمة تشيّكها كل شهر.</p> : null}
+        <Btn size="md" kind={cm.items.length ? 'secondary' : 'primary'} icon="plus" onClick={() => app.openEdit('bill', null, { cat: 'bills-home', cur: 'IQD', every: 1, day: 1 })}>أضف فاتورة</Btn>
+      </div>
     </div>
   );
 }
