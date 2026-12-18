@@ -144,6 +144,7 @@ function makeEnv(opts = {}) {
       put: (k, v) => { cache[k] = v; },
       putAll: (o) => { Object.assign(cache, o); },
     }) },
+    ContentService: { MimeType: { JSON: 'json' }, createTextOutput: (t) => ({ text: t, setMimeType() { return this; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock: () => true, releaseLock() {} }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (k) => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = v; } }) },
     Utilities: {

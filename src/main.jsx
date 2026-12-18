@@ -14,6 +14,7 @@ import { PhotoSheet } from './photo.jsx';
 import { whenGoogleReady } from './google.js';
 import { startFirebase, isFirebase, firebaseAuth, onFirebaseAuth } from './firebase.js';
 import { Login } from './login.jsx';
+import { startSheetBackup } from './sheetbackup.js';
 import { Onboarding } from './onboarding.jsx';
 import { Home } from './screens/home.jsx';
 import { Activity } from './screens/activity.jsx';
@@ -182,3 +183,4 @@ try { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'
 const root = document.getElementById('root');
 ReactDOM.createRoot(root).render(<App />);
 if (!startFirebase(init)) whenGoogleReady(init);
+startSheetBackup();

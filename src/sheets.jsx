@@ -3,6 +3,7 @@
 const { createElement: h, Fragment, useState, useEffect, useMemo, useRef } = React;
 import { Icon } from './icons.jsx';
 import { useApp } from './appctx.js';
+import { parseLink, backupNow } from './sheetbackup.js';
 import { Sheet, Seg, Chip, Btn, Keypad, entryText, entryValue, MoneyField, TextField, Toggle, Stepper, toast, cx, Group, Row } from './ui.jsx';
 import { addTx, putTx, moveTx, putDebt, patchProfile, setPlan, markSeen } from './store.js';
 import { fmt, fmtUSD, fmtCur, curLabel, digits, todayISO, addDays, nowTime, ymOf, uid, roundTo, relDay, pct, compact, parseNum, ltr, ymAdd, ymDiff, ymLabel } from './util.js';
@@ -333,7 +334,25 @@ export function EditSheet() {
   const ctx = app.ctx;
   let title = '', body = null, onSave = null, onDelete = null;
 
-  if (what === 'source') {
+  if (what === 'sheetBackup') {
+    title = 'نسخة احتياطية بالشيت';
+    const okCode = !form.link || !!parseLink(form.link);
+    body = (
+      <>
+        <p className="hint">بعد كل تعديل، بـ20 ثانية، تنرسل نسخة من كل بياناتك لشيت «نظام حساباتي» بحساب Google مالتك، كجداول تكدر تقراها. النسخة بس للقراءة: التعديل بالشيت ما يرجع للتطبيق. وإذا بياناتك نقصت فجأة كلش، ما تنكتب فوق النسخة إلا توافق.</p>
+        <TextField id="sb-link" label="رمز الربط" value={form.link || ''} onChange={set('link')} placeholder="الصق الرمز من Apps Script" />
+        {!okCode ? <p className="hint warn">هذا مو شكل رمز الربط.</p> : null}
+      </>
+    );
+    onSave = () => {
+      const link = String(form.link || '').trim();
+      if (link && !parseLink(link)) { toast('رمز الربط مو صحيح', { tone: 'warn', icon: 'alert' }); return false; }
+      patchProfile({ sheetBackup: link ? { link } : null });
+      toast(link ? 'انربط. أول نسخة تنرسل خلال ثواني' : 'انشال الربط', { icon: 'table' });
+      if (link) setTimeout(() => backupNow(false), 1500);
+      return true;
+    };
+  } else if (what === 'source') {
     title = cfg.id ? 'مصدر الدخل' : 'مصدر دخل جديد';
     body = (
       <>

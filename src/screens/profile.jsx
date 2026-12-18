@@ -10,7 +10,8 @@ import { records, txIQD, catName, srcName } from '../calc.js';
 import { PhotoButton } from '../photo.jsx';
 import { isGoogle, googleMeta } from '../google.js';
 import { isFirebase, firebaseAuth, signOut } from '../firebase.js';
-import { fmt, fmtUSD, digits, pct, ymLabel, todayISO, compact, plural, getDigits } from '../util.js';
+import { fmt, fmtUSD, digits, pct, ymLabel, todayISO, compact, plural, getDigits, relDay } from '../util.js';
+import { backupStatus, onBackupStatus, backupNow, parseLink } from '../sheetbackup.js';
 
 const KIND = { salary: 'راتب', business: 'شركتي', side: 'دخل جانبي' };
 const NOTIFY = [
@@ -180,6 +181,7 @@ export function Profile() {
 
           <Group header="البيانات" footer={isGoogle() ? 'كل بياناتك بملف Google Sheets بحسابك، وتتزامن بين موبايلك واللابتوب. تگدر تعدّل الحركات من الشيت مباشرة.' : app.st.mode === 'db' ? 'بياناتك محفوظة بحسابك وتتزامن بين موبايلك واللابتوب، وما يشوفها غيرك.' : 'بياناتك محفوظة على هذا الجهاز فقط.'}>
             {isGoogle() && googleMeta().url ? <Row icon="table" title="افتح ملف Google Sheets" sub={googleMeta().invalid ? 'فيه ' + digits(String(googleMeta().invalid)) + ' سطر يحتاج تصحيح' : 'الحركات والملخص والديون'} chevron onClick={() => window.open(googleMeta().url, '_blank', 'noopener')} /> : null}
+            {isFirebase() ? <SheetBackupRow /> : null}
             <Row icon="download" title="نسخة احتياطية (JSON)" sub="ملف تكدر ترجعه بأي وقت" chevron onClick={() => save('daftari-backup-' + todayISO() + '.json', JSON.stringify(exportData(), null, 1), 'النسخة الاحتياطية')} />
             <Row icon="list" title="كل الحركات (CSV لـ Excel)" chevron onClick={() => save('daftari-' + todayISO() + '.csv', toCSV(ctx), 'ملف الحركات')} />
             <Row icon="upload" title="رجّع نسخة احتياطية" chevron onClick={() => fileRef.current && fileRef.current.click()} />
@@ -204,5 +206,27 @@ export function Profile() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Firebase version: the copy kept in the owner's Google Sheet. */
+function SheetBackupRow() {
+  const app = useApp();
+  const p = app.ctx.p;
+  const [st, setSt] = useState(backupStatus());
+  useEffect(() => onBackupStatus(setSt), []);
+  const linked = !!(p.sheetBackup && p.sheetBackup.link);
+  const when = st.at ? relDay(st.at.slice(0, 10)) + ' ' + new Date(st.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  const sub = !linked ? 'نسخة تلقائية بشيت «نظام حساباتي» تقراها كجداول'
+    : st.err === 'shrink' ? 'وكفت: بياناتك نقصت كلش عن الشيت'
+    : st.err === 'auth' ? 'رمز الربط غلط'
+    : st.err === 'net' ? 'ما وصلت آخر نسخة، تنعاد بعد أول تعديل'
+    : st.err ? 'صار خطأ بآخر نسخة'
+    : when ? 'آخر نسخة: ' + when : 'تنسخ بعد أول تعديل';
+  return (
+    <>
+      <Row icon="table" title={linked ? 'نسخة احتياطية بالشيت' : 'اربط نسخة احتياطية بالشيت'} sub={sub} chevron onClick={() => app.openEdit('sheetBackup', null, { link: linked ? p.sheetBackup.link : '' })} />
+      {linked ? <Row icon="upload" title="انسخ هسه" chevron onClick={() => backupNow(st.err === 'shrink').then((r) => r && r.ok && toast('انحفظت نسخة بالشيت', { icon: 'check' }))} /> : null}
+    </>
   );
 }

@@ -249,5 +249,25 @@ wipe = JSON.parse(env.run('api_apply', JSON.stringify([{ o: 'profile', p: null }
 v = load(env);
 ok(v.profile && env.sheet(TX).getLastRow() === txRows && !wipe.archive, 'no archive possible → nothing wiped');
 
+console.log('\n[17] backup from the Firebase app');
+env = makeEnv({ props: { BACKUP_TOKEN: 'sekret', BACKUP_DEPLOYMENT: 'DEP' } });
+load(env);
+const post = (body) => JSON.parse(env.run('doPost', { postData: { contents: JSON.stringify(body) } }).text);
+const snap = { profile: { name: 'م', sources: {}, sheetBackup: { link: 'x' } }, debts: { d1: { person: 'سعيد', dir: 'owed', amount: 1000, cur: 'USD' } },
+  months: { '2026-12': { tx: Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['t' + i, { k: 'exp', a: 1000 + i, c: 'IQD', cat: 'food', d: '2026-12-0' + (1 + (i % 9)) }])) } } };
+ok(post({ token: 'nope', data: snap }).code === 'auth', 'wrong secret refused');
+ok(post({ data: snap }).code === 'auth', 'missing secret refused');
+let r1 = post({ token: 'sekret', data: snap });
+ok(r1.ok && r1.tx === 12 && r1.debts === 1, 'copy written: ' + JSON.stringify(r1));
+v = load(env);
+ok(v.profile && !v.profile.sheetBackup && v.debts.items.d1.cur === 'USD', 'profile without the backup link; debt kept whole');
+const small = JSON.parse(JSON.stringify(snap)); small.months['2026-12'].tx = { t0: snap.months['2026-12'].tx.t0 };
+ok(post({ token: 'sekret', data: small }).code === 'shrink', 'a sudden wipe does not overwrite the backup');
+ok(post({ token: 'sekret', data: small, force: true }).ok, 'forced copy goes through');
+ok(env.props.BACKUP_AT, 'time of last copy kept');
+env = makeEnv({ props: { BACKUP_DEPLOYMENT: 'DEP' } });
+const code = env.run('backupCode');
+ok(/^DEP\.[0-9a-f]{64}$/.test(code) && env.props.BACKUP_TOKEN === code.split('.')[1], 'code = deployment.secret, secret made once');
+
 console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASSED');
 process.exit(failed ? 1 : 0);

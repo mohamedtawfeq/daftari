@@ -135,6 +135,74 @@ function api_load() {
   });
 }
 
+/* ───────────────────────── backup from the Firebase app ───────────────────────── */
+
+/**
+ * The app on GitHub Pages keeps its data in Firebase and sends a full copy here after changes,
+ * so this sheet stays a readable backup. This needs a second deployment that anyone can reach
+ * (the browser can't sign in to Google from GitHub Pages), so every request must carry the
+ * secret BACKUP_TOKEN. It only writes this sheet; it never sends any data back.
+ * One-time setup: deploy as a web app (execute as me, anyone), put the deployment id in the
+ * Script Property BACKUP_DEPLOYMENT, run backupCode() and paste the code it logs into the app.
+ */
+function doPost(e) {
+  var out;
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var props = PropertiesService.getScriptProperties();
+    var token = props.getProperty('BACKUP_TOKEN');
+    if (!token || typeof req.token !== 'string' || !sameSecret_(req.token, token)) {
+      out = { ok: false, code: 'auth' };
+    } else {
+      out = withLock_(function () { return backupWrite_(req.data || {}, !!req.force); });
+      if (out.ok) props.setProperty('BACKUP_AT', out.at);
+    }
+  } catch (err) {
+    out = { ok: false, code: 'error', msg: String(err && err.message || err).slice(0, 200) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Replaces the sheet with the app's copy. Refuses when the copy is much smaller (a wipe by mistake), unless forced. */
+function backupWrite_(d, force) {
+  if (!d.profile || typeof d.profile !== 'object') return { ok: false, code: 'empty' };
+  ensure_();
+  var st = read_();
+  var months = d.months && typeof d.months === 'object' ? d.months : {};
+  var got = 0;
+  Object.keys(months).forEach(function (ym) { got += Object.keys((months[ym] && months[ym].tx) || {}).length; });
+  var have = st.txs.length;
+  if (!force && have >= 10 && got < have * 0.5) return { ok: false, code: 'shrink', have: have, got: got };
+  var profile = JSON.parse(JSON.stringify(d.profile));
+  delete profile.sheetBackup;
+  st.profile = profile;
+  st.debts = {}; st.badDebts = [];
+  Object.keys(d.debts || {}).forEach(function (id) { if (d.debts[id] && typeof d.debts[id] === 'object') st.debts[id] = d.debts[id]; });
+  st.txs = []; st.badTx = []; st.plan = {}; st.badPlan = []; st.tombs = {};
+  Object.keys(months).forEach(function (ym) { opMonth_(st, ym, months[ym], true); });
+  write_(st);
+  return { ok: true, at: new Date().toISOString(), tx: st.txs.length, debts: Object.keys(st.debts).length };
+}
+
+function sameSecret_(a, b) {
+  if (a.length !== b.length) return false;
+  var diff = 0;
+  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Run once from the editor: makes the secret (if missing) and logs the code to paste in the app. */
+function backupCode() {
+  var props = PropertiesService.getScriptProperties();
+  var token = props.getProperty('BACKUP_TOKEN');
+  if (!token) { token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); props.setProperty('BACKUP_TOKEN', token); }
+  var dep = props.getProperty('BACKUP_DEPLOYMENT');
+  if (!dep) { console.log('أول شي سوّي النشر العام وحط رقمه بخاصية BACKUP_DEPLOYMENT'); return ''; }
+  var code = dep + '.' + token;
+  console.log('رمز الربط (الصقه بالتطبيق، لا تنشره): ' + code);
+  return code;
+}
+
 /** Called by the app with a list of changes, applied in order. */
 function api_apply(json) {
   var ops = [];
