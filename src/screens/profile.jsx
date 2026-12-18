@@ -216,7 +216,14 @@ function SheetBackupRow() {
   const [st, setSt] = useState(backupStatus());
   useEffect(() => onBackupStatus(setSt), []);
   const linked = !!(p.sheetBackup && p.sheetBackup.link);
-  const when = st.at ? relDay(st.at.slice(0, 10)) + ' ' + new Date(st.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '';
+  let when = '';
+  try {
+    const at = st.at ? new Date(st.at) : null;
+    if (at && !isNaN(at)) {
+      const iso = at.getFullYear() + '-' + String(at.getMonth() + 1).padStart(2, '0') + '-' + String(at.getDate()).padStart(2, '0');
+      when = relDay(iso, app.ctx.today || todayISO()) + ' ' + at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    }
+  } catch (e) { when = ''; }
   const sub = !linked ? 'نسخة تلقائية بشيت «نظام حساباتي» تقراها كجداول'
     : st.err === 'shrink' ? 'وكفت: بياناتك نقصت كلش عن الشيت'
     : st.err === 'auth' ? 'رمز الربط غلط'
