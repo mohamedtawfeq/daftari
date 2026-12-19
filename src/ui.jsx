@@ -292,19 +292,21 @@ let pushToast = null;
 export function toast(msg, opts) { if (pushToast) pushToast(Object.assign({ id: Date.now() + Math.random(), msg }, opts || {})); }
 export function ToastHost() {
   const [t, setT] = useState(null);
-  useEffect(() => { pushToast = setT; return () => { pushToast = null; }; }, []);
+  const [out, setOut] = useState(false);
+  useEffect(() => { pushToast = (n) => { setOut(false); setT(n); }; return () => { pushToast = null; }; }, []);
+  const close = () => setOut(true);
   useEffect(() => {
     if (!t) return undefined;
-    const timer = setTimeout(() => setT(null), t.ms || 5500);
+    if (out) { const k = setTimeout(() => { setT(null); setOut(false); }, 220); return () => clearTimeout(k); }
+    const timer = setTimeout(close, t.ms || 5500);
     return () => clearTimeout(timer);
-  }, [t]);
+  }, [t, out]);
   return (
     <div className="toast-host" aria-live="polite">
       {t ? (
-        <div className={cx('toast', t.tone && 'toast-' + t.tone)} key={t.id} role="status">
-          <Icon name={t.icon || 'check'} size={20} />
+        <div className={cx('toast', t.tone && 'toast-' + t.tone, t.action && 'has-act', out && 'is-out')} key={t.id} role="status" onClick={(e) => { if (!e.target.closest('.toast-act')) close(); }}>
           <span className="toast-msg">{t.msg}</span>
-          {t.action ? <button type="button" className="toast-act" onClick={() => { if (t.run) t.run(); setT(null); }}>{t.action}</button> : null}
+          {t.action ? <button type="button" className="toast-act" onClick={() => { if (t.run) t.run(); close(); }}>{t.action}</button> : null}
         </div>
       ) : null}
     </div>
