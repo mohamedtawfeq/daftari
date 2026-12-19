@@ -23,18 +23,22 @@ export const NAV = [
 export function Header({ title, overline, children, actions, navTitle, titleClass }) {
   const app = useApp();
   const titleRef = useRef(null);
+  const navRef = useRef(null);
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const el = titleRef.current;
     if (!el || !('IntersectionObserver' in window)) return undefined;
-    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting), { rootMargin: '-52px 0px 0px 0px', threshold: 0 });
+    // The navbar sits under the status bar, so the title counts as hidden once it passes both.
+    const nav = navRef.current;
+    const top = 52 + ((nav && parseFloat(getComputedStyle(nav).top)) || 0);
+    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting), { rootMargin: '-' + Math.round(top) + 'px 0px 0px 0px', threshold: 0 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
   const p = app.ctx.p;
   return (
     <>
-      <div className={cx('navbar', compact && 'is-compact')}>
+      <div className={cx('navbar', compact && 'is-compact')} ref={navRef}>
         <div className="navbar-in">
           <span className="navbar-title" aria-hidden={!compact}>{navTitle || title}</span>
           <div className="navbar-actions">

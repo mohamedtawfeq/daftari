@@ -1,5 +1,6 @@
 /* Layout: an iOS app shell. Phones get large titles, 16pt margins and a 49pt tab bar; from 900px a sidebar and a 12-column grid. */
 :root {
+  --safe-top: env(safe-area-inset-top, 0px);
   color-scheme: dark;
   --bg: #000000;
   --card: #111113;
@@ -46,7 +47,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 60; background: var(--bg); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: var(--safe-top); z-index: 60; background: var(--bg); }
 html.has-sheet body { overflow: hidden; }
 #root { min-height: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; }
@@ -75,7 +76,8 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 
 /* ---------- app shell ---------- */
 .app { position: relative; z-index: 1; min-height: 100vh; min-height: 100dvh; }
-.main { min-width: 0; overflow-x: clip; padding-bottom: calc(var(--tabbar) + 96px + env(safe-area-inset-bottom, 0px)); }
+/* The page starts under the status bar, so the sticky navbar never slides down over the title. */
+.main { min-width: 0; overflow-x: clip; padding-top: var(--safe-top); padding-bottom: calc(var(--tabbar) + 96px + env(safe-area-inset-bottom, 0px)); }
 .screen { animation: screen-in 0.55s var(--spring) both; }
 .screen[data-dir="fwd"] { animation-name: screen-in-fwd; }
 .screen[data-dir="back"] { animation-name: screen-in-back; }
@@ -95,7 +97,7 @@ input::placeholder, textarea::placeholder { color: var(--text-2); opacity: 1; }
 @keyframes rise-in { from { opacity: 0; transform: translateY(14px) scale(0.99); } to { opacity: 1; transform: none; } }
 .page { padding-left: max(var(--gutter), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter), env(safe-area-inset-right, 0px)); padding-block: 0 24px; max-width: 1240px; margin: 0 auto; }
 
-.navbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); transition: background-color 0.25s, box-shadow 0.25s; }
+.navbar { position: sticky; top: var(--safe-top); z-index: 30; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); transition: background-color 0.25s, box-shadow 0.25s; }
 .navbar-in { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 52px; }
 .navbar-title { font-size: 17px; font-weight: 700; opacity: 0; transform: translateY(6px); transition: opacity 0.2s, transform 0.25s var(--ease); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .navbar.is-compact { background: rgba(0, 0, 0, 0.72); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); box-shadow: 0 1px 0 var(--line); }
