@@ -92,7 +92,7 @@ FIREBASE = {
 }
 FB_SDK = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-{}-compat.js'
 import json
-fb_scripts = ''.join(f'<script src="{FB_SDK.format(m)}"></script>\n' for m in ('app', 'auth', 'firestore'))
+fb_scripts = ''.join(f'<script defer src="{FB_SDK.format(m)}"></script>\n' for m in ('app', 'auth', 'firestore'))
 pages = f'''<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>

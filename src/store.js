@@ -84,8 +84,15 @@ export function deepMerge(base, patch) {
   return out;
 }
 
-export async function init() {
+/** Shows the last saved ledger at once (before sign-in or the database answers); the live data replaces it. */
+export function preloadCache() {
+  if (state.ready) return;
   const cached = loadCache();
+  if (cached) setState({ profile: cached.profile, months: cached.months || {}, debts: cached.debts || {}, ready: true, mode: 'cache' });
+}
+
+export async function init() {
+  const cached = state.mode === 'cache' ? null : loadCache();
   if (cached) setState({ profile: cached.profile, months: cached.months || {}, debts: cached.debts || {}, ready: true, mode: 'cache' });
   let db = null;
   try { db = window.claude && typeof window.claude.use === 'function' ? await window.claude.use('db') : null; } catch (e) { db = null; }
@@ -95,6 +102,9 @@ export async function init() {
 
 function startDb(db) {
   DB = db;
+  // Changes made while the cached copy was showing go out first, so the live snapshot already holds them.
+  const q = queued.splice(0);
+  q.forEach((fn) => { write(fn); });
   const got = { profile: false, months: false, debts: false };
   const done = () => { if (got.profile && got.months && got.debts) setState({ ready: true, mode: 'db' }); };
   const onErr = (e) => { fail(e); if (e && (e.code === 'revoked' || e.code === 'not_granted')) setState({ mode: 'local', ready: true }); };
@@ -109,8 +119,9 @@ function startDb(db) {
   db.doc('ledger/debts').onSnapshot((s) => { got.debts = true; const d = s.exists ? s.data() : null; setState({ debts: (d && d.items) || {} }); done(); }, onErr);
 }
 
+const queued = [];
 async function write(fn) {
-  if (!DB) return;
+  if (!DB) { if (state.mode === 'cache') queued.push(fn); return; }
   try { await fn(); }
   catch (e) {
     if (e && e.code === 'unavailable') {

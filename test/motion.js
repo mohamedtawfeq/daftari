@@ -27,15 +27,18 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { failed++; consol
   ok(samples[samples.length - 1][1] === '74' || /\d+/.test(samples[samples.length - 1][1]), 'number counted to ' + samples[samples.length - 1][1]);
   await page.screenshot({ path: path.join(out, 'ring-end.png'), clip: { x: 0, y: 150, width: 390, height: 360 } });
 
-  console.log('[nav] a page change runs inside a view transition');
+  console.log('[nav] a page change: the new page slides in from its side, short, no full-page snapshot');
   await page.evaluate(() => { window.__vt = 0; const o = document.startViewTransition.bind(document); document.startViewTransition = (cb) => { window.__vt++; return o(cb); }; });
+  const t0 = Date.now();
   await page.evaluate(() => { const b = [...document.querySelectorAll('.tab')].find((x) => x.textContent.includes('الادخار')); b.click(); });
-  await page.waitForTimeout(80);
-  const midNav = await page.evaluate(() => document.documentElement.getAttribute('data-nav'));
+  await page.waitForSelector('.target-card', { timeout: 2000 });
+  const shownIn = Date.now() - t0;
+  const nav = await page.evaluate(() => { const s = document.querySelector('.screen'); const a = s.getAnimations()[0]; return { dir: s.getAttribute('data-dir'), ms: a ? a.effect.getTiming().duration : 0 }; });
   await page.screenshot({ path: path.join(out, 'nav-mid.png') });
-  await page.waitForTimeout(800);
-  ok((await page.evaluate(() => window.__vt)) === 1 && midNav === 'back', 'transition used, direction ' + midNav);
-  ok((await page.evaluate(() => document.documentElement.getAttribute('data-nav'))) === null, 'direction flag cleared after');
+  ok((await page.evaluate(() => window.__vt)) === 0, 'no view transition (no frozen snapshot)');
+  ok(nav.dir === 'back' && nav.ms > 0 && nav.ms <= 300, 'slides in from its side, ' + nav.dir + ' ' + nav.ms + 'ms');
+  ok(shownIn < 600, 'new page on screen in ' + shownIn + 'ms');
+  await page.waitForTimeout(500);
   ok((await page.locator('.target-card').count()) === 1, 'savings page shown');
 
   console.log('[ambient] specks drift gently behind the app');

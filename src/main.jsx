@@ -3,11 +3,10 @@
 const { createElement: h, Fragment, useState, useEffect, useMemo, useRef, useSyncExternalStore } = React;
 import { AppCtx } from './appctx.js';
 import { LOGO } from './logo.js';
-import { init, subscribe, getState, replaceAll, markSeen, seenNow, autoPostJams } from './store.js';
+import { init, preloadCache, subscribe, getState, replaceAll, markSeen, seenNow, autoPostJams } from './store.js';
 import { compute, alerts as buildAlerts } from './calc.js';
 import { setDigits, todayISO, fmt, digits } from './util.js';
 import { ToastHost, toast } from './ui.jsx';
-import { reduceMotion } from './util.js';
 import { Sidebar, TabBar, NAV, Ambient } from './shell.jsx';
 import { AddSheet, AlertsSheet, EditSheet } from './sheets.jsx';
 import { PhotoSheet } from './photo.jsx';
@@ -118,28 +117,13 @@ function App() {
     return () => document.removeEventListener('keydown', onKey);
   });
 
-  // Page changes ride the View Transitions API where the browser has it (iOS 18+, Chrome): the old page fades and
-  // softens while the new one drifts in from the side it lives on; the tab bar and sidebar stay put.
+  // Page changes: one short CSS slide-in on the new page only (no full-page snapshot), so a tap answers at once.
   function go(r, p) {
     const cur = routeRef.current;
     const dir = ORDER[r] === ORDER[cur] ? 'same' : ORDER[r] > ORDER[cur] ? 'fwd' : 'back';
-    const canVT = r !== cur && typeof document.startViewTransition === 'function' && !reduceMotion() && !document.hidden;
-    const update = (vt) => { pending.current = null; setEnter({ dir, vt }); setParams(p || {}); setRoute(r); };
-    if (canVT) {
-      const html = document.documentElement;
-      html.setAttribute('data-nav', dir);
-      pending.current = r;
-      try {
-        const t = document.startViewTransition(() => { ReactDOM.flushSync(() => update(true)); window.scrollTo(0, 0); });
-        const done = () => { if (html.getAttribute('data-nav') === dir) html.removeAttribute('data-nav'); };
-        t.ready.catch(() => {});
-        t.updateCallbackDone.catch(() => {});
-        t.finished.then(done, done);
-        return;
-      } catch (e) { html.removeAttribute('data-nav'); pending.current = null; }
-    }
-    update(false);
+    pending.current = null;
     window.scrollTo(0, 0);
+    setEnter({ dir, vt: false }); setParams(p || {}); setRoute(r);
   }
   function nav(r, p) {
     if (location.hash.replace('#', '') !== r) { try { location.hash = r; } catch (e) { /* ignore */ } }
@@ -184,5 +168,10 @@ function App() {
 try { document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; } catch (e) { /* ignore */ }
 const root = document.getElementById('root');
 ReactDOM.createRoot(root).render(<App />);
-if (!startFirebase(init)) whenGoogleReady(init);
+if (window.DAFTARI_FIREBASE) {
+  // Firebase page: its SDK loads deferred, so the last saved ledger paints first (for an owner who signed in before).
+  try { if (localStorage.getItem('daftari.fb.uid')) preloadCache(); } catch (e) { /* storage blocked */ }
+  const go = () => { if (!startFirebase(init)) init(); };
+  if (window.firebase || document.readyState !== 'loading') go(); else document.addEventListener('DOMContentLoaded', go, { once: true });
+} else if (!startFirebase(init)) whenGoogleReady(init);
 startSheetBackup();

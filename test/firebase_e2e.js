@@ -128,6 +128,35 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) faile
   ok((await page.evaluate(() => localStorage.getItem('daftari.v1'))) === null, 'signed out → sign-in screen, local copy cleared');
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 
+  console.log('\n[6] reopening: the saved copy paints before the Firebase SDK has even loaded');
+  {
+    const c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'ar-IQ', timezoneId: 'Asia/Baghdad' });
+    const p2 = await c2.newPage();
+    await p2.clock.setFixedTime(new Date(NOW));
+    const errs = [];
+    p2.on('pageerror', (e) => errs.push(e.message));
+    const cache = JSON.stringify({ profile: seed.profile, months: seed.months, debts: seed.debts || {}, at: 1 });
+    await p2.addInitScript((c) => { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', 1); localStorage.setItem('daftari.fb.uid', 'u_test_1'); localStorage.setItem('daftari.v1', c); } }, cache);
+    const js2 = (body) => ({ status: 200, contentType: 'application/javascript', body });
+    await p2.route('**/*', async (r) => {
+      const u = r.request().url();
+      if (u.startsWith('https://mohamedtawfeq.github.io/daftari/') && !/\.(png|webmanifest)/.test(u)) return r.fulfill({ status: 200, contentType: 'text/html', body: fs.readFileSync(path.join(APP, 'docs/index.html'), 'utf8') });
+      if (u.includes('firebasejs/')) { await new Promise((res) => setTimeout(res, 2500)); return r.fulfill(js2(u.includes('app-compat') ? FAKE : '')); }
+      if (u.includes('react-dom.production.min.js')) return r.fulfill(js2(fs.readFileSync(path.join(LIB, 'react-dom.production.min.js'))));
+      if (u.includes('react.production.min.js')) return r.fulfill(js2(fs.readFileSync(path.join(LIB, 'react.production.min.js'))));
+      return r.abort();
+    });
+    const t0 = Date.now();
+    await p2.goto('https://mohamedtawfeq.github.io/daftari/', { waitUntil: 'commit' });
+    await p2.waitForSelector('.onx-hero', { timeout: 2400 }).catch(() => null);
+    const ms = Date.now() - t0;
+    ok(ms < 2400 && (await p2.locator('.onx-hero').count()) === 1, 'home from the saved copy in ' + ms + 'ms (SDK still loading)');
+    await p2.waitForSelector('#li-email', { timeout: 6000 }).catch(() => null);
+    ok((await p2.locator('#li-email').count()) === 1, 'then the real check runs: not signed in here → sign-in screen');
+    ok(!errs.length, 'no page errors ' + errs.join(' | '));
+    await c2.close();
+  }
+
   await browser.close();
   console.log(failed ? '\n' + failed + ' FAILED' : '\nALL PASSED');
   process.exit(failed ? 1 : 0);
