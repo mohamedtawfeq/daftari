@@ -92,6 +92,8 @@ FIREBASE = {
 }
 FB_SDK = 'https://www.gstatic.com/firebasejs/10.14.1/firebase-{}-compat.js'
 import json
+import hashlib
+BUILD = hashlib.sha1((js + css).encode()).hexdigest()[:12]
 fb_scripts = ''.join(f'<script defer src="{FB_SDK.format(m)}"></script>\n' for m in ('app', 'auth', 'firestore'))
 pages = f'''<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -124,10 +126,26 @@ html,body{{margin:0;padding:0;background:#000}}
   try {{
     var q = new URLSearchParams(location.search), id = q.get('app') || '';
     if (/^[A-Za-z0-9_-]{{20,120}}$/.test(id)) localStorage.setItem('daftari.oldApp', id);
-    if (q.has('app') || q.has('go')) history.replaceState(null, '', location.pathname + location.hash);
+    if (q.has('app') || q.has('go') || q.has('r')) history.replaceState(null, '', location.pathname + location.hash);
   }} catch (e) {{}}
 }})();
 window.DAFTARI_FIREBASE = {json.dumps(FIREBASE)};
+window.DAFTARI_BUILD = '{BUILD}';
+// Always run the newest version: on open and whenever the app comes back to the screen, ask GitHub Pages for the page
+// past every cache; if it carries another build, load that one (once per build, so it can never loop).
+(function () {{
+  function check() {{
+    if (!window.fetch) return;
+    fetch(location.pathname + '?b=' + Date.now(), {{ cache: 'no-store' }}).then(function (r) {{ return r.ok ? r.text() : ''; }}).then(function (t) {{
+      var m = /DAFTARI_BUILD = '([0-9a-f]{{12}})'/.exec(t || '');
+      if (!m || m[1] === window.DAFTARI_BUILD) return;
+      try {{ if (sessionStorage.getItem('daftari.upd') === m[1]) return; sessionStorage.setItem('daftari.upd', m[1]); }} catch (e) {{ return; }}
+      location.replace(location.pathname + '?r=' + m[1] + location.hash);
+    }}).catch(function () {{}});
+  }}
+  setTimeout(check, 1500);
+  document.addEventListener('visibilitychange', function () {{ if (document.visibilityState === 'visible') check(); }});
+}})();
 </script>
 {fb_scripts}<script src="{REACT}" crossorigin="anonymous"></script>
 <script src="{REACT_DOM}" crossorigin="anonymous"></script>
