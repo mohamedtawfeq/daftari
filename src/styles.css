@@ -1145,14 +1145,14 @@ button.onx-card { cursor: pointer; }
 @keyframes calc-fade { from { opacity: 0; } }
 .calc { position: relative; width: min(340px, 100%); border-radius: 32px; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(180deg, rgba(4, 4, 5, 0.95) 0%, rgba(12, 12, 14, 0.86) 40%, rgba(24, 24, 28, 0.62) 100%); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 40px 80px -30px rgba(0, 0, 0, 0.95); animation: calc-in 0.45s var(--spring) both; }
 @keyframes calc-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
-.calc-x { position: absolute; top: -14px; left: -10px; width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 50% 30%, #ffa070, #ff6b2c 60%, #e5501a); box-shadow: 0 8px 20px -6px rgba(255, 98, 26, 0.9), inset 0 1px 0 rgba(255, 225, 190, 0.55); }
+.calc-title { position: absolute; bottom: calc(100% + 16px); inset-inline: 0; text-align: center; font-size: 15px; line-height: 22px; font-weight: 700; color: rgba(245, 245, 247, 0.82); pointer-events: none; }
 .calc-top { display: flex; justify-content: flex-end; align-items: center; gap: 6px; min-height: 36px; }
 .calc-mem { margin-inline-end: auto; height: 24px; padding: 0 9px; border-radius: 999px; display: flex; align-items: center; font-size: 12px; font-weight: 700; color: #ff9a5c; background: rgba(255, 107, 44, 0.14); border: 1px solid rgba(255, 107, 44, 0.3); }
 .calc-screen { padding: 0 8px; min-height: 104px; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 2px; }
 .calc-expr { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 200; line-height: 1.15; color: #fff; }
 .calc-res { min-height: 26px; font-size: 20px; line-height: 26px; font-weight: 300; color: rgba(255, 179, 128, 0.9); }
 .calc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.calc-k { height: 62px; border-radius: 20px; border: 0; background: transparent; color: #f2f2f2; font-size: 26px; font-weight: 300; transition: background-color 0.15s; }
+.calc-k { height: 62px; display: grid; place-items: center; padding: 0; border-radius: 20px; border: 0; background: transparent; color: #f2f2f2; font-size: 26px; font-weight: 300; transition: background-color 0.15s; }
 .calc-k:hover { background: rgba(255, 255, 255, 0.06); }
 .calc-k:active { background: rgba(255, 255, 255, 0.12); }
 .calc-m { height: 46px; font-size: 16px; font-weight: 400; color: rgba(245, 245, 247, 0.78); }
@@ -1161,7 +1161,7 @@ button.onx-card { cursor: pointer; }
 .calc-eq, .calc-eq:hover, .calc-eq:active { font-size: 28px; color: #1a0b03; background: radial-gradient(circle at 50% 20%, #ffb27a, #ff6b2c 70%); box-shadow: 0 10px 24px -10px rgba(255, 98, 26, 0.9), inset 0 1px 0 rgba(255, 225, 190, 0.6); }
 .calc-send { display: flex; gap: 10px; margin-top: 8px; }
 .calc-go { flex: 1; height: 52px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: #f5f5f7; font-size: 15px; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
-.calc-go-exp { border: 0; color: #1a0b03; font-weight: 800; background: radial-gradient(circle at 50% 0%, #ffb27a, #ff6b2c 60%, #e5501a); box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.6), 0 12px 26px -10px rgba(255, 98, 26, 0.9); }
+.calc-go-exp { border: 0; color: #f5f5f7; font-weight: 800; background: linear-gradient(180deg, #3a3a3e, #242427); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 26px -12px rgba(0, 0, 0, 0.9); }
 .calc-go:disabled { opacity: 0.4; }
 
 /* ---------- Onyx for every screen ---------- */

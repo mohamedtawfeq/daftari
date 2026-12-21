@@ -39,7 +39,7 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   await sleep(page, 400);
   for (const k of ['1', '2', '×', '3']) await page.locator('.calc .calc-k', { hasText: k }).first().click();
   ok((await page.locator('.calc-res').innerText()).includes('36'), 'calculator: 12 × 3 = 36');
-  await page.locator('.calc-x').click();
+  await page.locator('.calc-layer').click({ position: { x: 8, y: 8 } });
   await sleep(page, 300);
   await page.evaluate(() => { location.hash = 'activity'; });
   await sleep(page, 700);

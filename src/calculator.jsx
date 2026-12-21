@@ -115,7 +115,7 @@ export function CalcSheet() {
   return (
     <div className="calc-layer" role="dialog" aria-modal="true" aria-label="الحاسبة" onClick={(e) => { if (e.target === e.currentTarget) app.closeSheet(); }}>
       <section className="calc">
-        <button type="button" className="calc-x" aria-label="سكّر الحاسبة" onClick={() => app.closeSheet()}><Icon name="close" size={18} stroke={2.6} /></button>
+        <p className="calc-title">الحاسبة</p>
         <div className="calc-top" dir="ltr">
           {s.mem ? <span className="calc-mem">M {out(s.mem)}</span> : null}
           <button type="button" className="calc-k calc-sm" onClick={() => press('ac')} aria-label="امسح الكل">AC</button>
@@ -133,7 +133,9 @@ export function CalcSheet() {
         <div className="calc-grid" dir="ltr">
           {KEYS.map(([label, k, aria]) => (
             <button key={k} type="button" aria-label={aria || label} onClick={() => press(k)}
-              className={'calc-k' + (k === '=' ? ' calc-eq' : isOp(k) ? ' calc-op' : '')}>{label}</button>
+              className={'calc-k' + (k === '=' ? ' calc-eq' : isOp(k) ? ' calc-op' : '')}>
+              {k === '=' ? <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M5.5 9.5h13M5.5 14.5h13" /></svg> : label}
+            </button>
           ))}
         </div>
         <div className="calc-send">
