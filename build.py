@@ -118,7 +118,7 @@ html,body{{margin:0;padding:0;background:#000}}
 </style>
 </head>
 <body>
-<div id="root" dir="rtl" lang="ar"></div>
+<div id="root" dir="rtl" lang="ar"><div class="boot" aria-busy="true" aria-label="يحمّل دفترك"><div class="boot-orb"><svg viewBox="0 0 112 112" aria-hidden="true"><defs><linearGradient id="bootg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB27A"/><stop offset="1" stop-color="#FF6B2C"/></linearGradient></defs><circle class="trk" cx="56" cy="56" r="52"/><circle class="arc" cx="56" cy="56" r="52"/></svg><img src="apple-touch-icon.png" alt=""></div><div class="boot-name">دفتري</div><div class="boot-dots"><i></i><i></i><i></i></div></div></div>
 <script>
 // An old home-screen link (…/daftari/?app=<Apps Script id>) still lands here: remember the id on this device only,
 // so the first screen can link back to the Google Sheets version for a backup, and tidy the address.
@@ -144,6 +144,10 @@ window.DAFTARI_BUILD = '{BUILD}';
     }}).catch(function () {{}});
   }}
   setTimeout(check, 1500);
+  // Instant opens: a service worker keeps the app and its libraries on this device (only on the real site).
+  if ('serviceWorker' in navigator && location.hostname === 'mohamedtawfeq.github.io' && !navigator.webdriver) {{
+    window.addEventListener('load', function () {{ navigator.serviceWorker.register('sw.js').catch(function () {{}}); }});
+  }}
   document.addEventListener('visibilitychange', function () {{ if (document.visibilityState === 'visible') check(); }});
 }})();
 </script>

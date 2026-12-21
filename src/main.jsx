@@ -31,14 +31,17 @@ const routeFromHash = () => { const r = (location.hash || '').replace('#', ''); 
 
 function Boot() {
   return (
-    <>
-    <Ambient />
     <div className="boot" aria-busy="true" aria-label="يحمّل دفترك">
-      <div className="brand brand-logo"><img className="logo-img" src={LOGO} alt="" /><span className="brand-name">دفتري</span></div>
-      <div className="boot-cards"><span /><span /><span /></div>
-      <p>نجيب دفترك…</p>
+      <div className="boot-orb">
+        <svg viewBox="0 0 112 112" aria-hidden="true">
+          <defs><linearGradient id="bootg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFB27A" /><stop offset="1" stopColor="#FF6B2C" /></linearGradient></defs>
+          <circle className="trk" cx="56" cy="56" r="52" /><circle className="arc" cx="56" cy="56" r="52" />
+        </svg>
+        <img src={LOGO} alt="" />
+      </div>
+      <div className="boot-name">دفتري</div>
+      <div className="boot-dots"><i /><i /><i /></div>
     </div>
-    </>
   );
 }
 
@@ -146,6 +149,7 @@ function App() {
   return (
     <AppCtx.Provider value={app}>
       <Ambient />
+      {st.mode === 'cache' ? <div className="sync-line" aria-hidden="true" /> : null}
       <div className={'app' + (hide ? ' is-hidden' : '')}>
         <Sidebar />
         <main className="main" id="main">
