@@ -6,7 +6,7 @@ import { useApp } from './appctx.js';
 import { parseLink, backupNow } from './sheetbackup.js';
 import { Sheet, Seg, Chip, Btn, Keypad, entryText, entryValue, MoneyField, TextField, Toggle, Stepper, toast, cx, Group, Row } from './ui.jsx';
 import { addTx, putTx, moveTx, putDebt, patchProfile, setPlan, markSeen } from './store.js';
-import { fmt, fmtUSD, fmtCur, curLabel, digits, todayISO, addDays, nowTime, ymOf, uid, roundTo, relDay, pct, compact, parseNum, ltr, ymAdd, ymDiff, ymLabel } from './util.js';
+import { fmt, fmtUSD, fmtCur, curLabel, digits, todayISO, addDays, nowTime, ymOf, uid, roundTo, relDay, pct, compact, parseNum, ltr, ymAdd, ymDiff, ymLabel, daysInMonth } from './util.js';
 import { txIQD } from './calc.js';
 import { PhotoButton, removePhoto } from './photo.jsx';
 
@@ -377,6 +377,49 @@ export function EditSheet() {
     title = 'المتوقع من ' + (cfg.label || '');
     body = <MoneyField id="plan-v" label={'المتوقع لـ ' + (cfg.monthLabel || '')} value={form.v || 0} onChange={set('v')} hint="المبلغ اللي تتوقع تقبضه هذا الشهر من هذا المصدر." />;
     onSave = () => { setPlan(cfg.ym, cfg.id, Math.round(form.v || 0)); toast('انحفظ المتوقع'); return true; };
+  } else if (what === 'received') {
+    // The total received from one source in one month. Raising it records the difference as a receipt;
+    // lowering it trims the newest dinar receipts. Each receipt stays editable from the card's list.
+    title = 'شكد قبضت من ' + (cfg.label || '');
+    const target = Math.max(0, Math.round(form.v || 0));
+    const diff = target - (cfg.rec || 0);
+    body = (
+      <>
+        <MoneyField id="rec-v" label={'قبضت لـ ' + (cfg.monthLabel || '')} value={form.v || 0} onChange={set('v')}
+          hint={'المتوقع ' + fmt(cfg.exp || 0) + ' د.ع. اكتب المجموع اللي وصلك فعلاً، والباقي ينحسب وحده.'} />
+        {cfg.exp && cfg.exp !== target ? <div className="chips-row"><Chip small onClick={() => set('v')(cfg.exp)}>{'قبضت كامل المتوقع (' + compact(cfg.exp) + ')'}</Chip></div> : null}
+        {diff ? <p className="hint">{diff > 0 ? 'ينسجل ' + fmt(diff) + ' د.ع قبض جديد.' : 'ينقص ' + fmt(-diff) + ' د.ع من آخر القبضات.'}</p> : null}
+      </>
+    );
+    onSave = () => {
+      if (!diff) return true;
+      const ym = cfg.ym;
+      if (diff > 0) {
+        const dim = daysInMonth(ym);
+        const d = ym === ctx.ym ? todayISO() : ym + '-' + String(Math.min(cfg.day || dim, dim)).padStart(2, '0');
+        const tx = { k: 'inc', a: diff, c: 'IQD', src: cfg.id, d, t: ym === ctx.ym ? nowTime() : '12:00' };
+        if (cfg.rec) tx.n = 'تكملة قبض';
+        addTx(tx).then((id) => {
+          if (ym === ctx.ym) offerSaving(app, diff, cfg.label || 'الوارد');
+          else toast('صار المقبوض من ' + cfg.label + ' ' + fmt(target) + ' د.ع', { icon: 'arrow-in', action: 'تراجع', run: () => putTx(ym, id, null) });
+        });
+        return true;
+      }
+      let excess = -diff;
+      const touched = [];
+      for (const t of cfg.list || []) {
+        if (excess <= 0) break;
+        if (t.c === 'USD') continue;
+        const old = Object.assign({}, t); delete old.id; delete old.ym;
+        touched.push([t.id, old]);
+        if (t.a <= excess) { putTx(ym, t.id, null); excess -= t.a; }
+        else { putTx(ym, t.id, Object.assign({}, old, { a: t.a - excess })); excess = 0; }
+      }
+      const undo = () => touched.forEach(([id, old]) => putTx(ym, id, old));
+      if (excess > 0) toast('نقصته بس ' + fmt(-diff - excess) + ' د.ع، والباقي قبضات بالدولار عدّلها من القائمة', { icon: 'alert', tone: 'warn', action: 'تراجع', run: undo });
+      else toast('صار المقبوض من ' + cfg.label + ' ' + fmt(target) + ' د.ع', { icon: 'check', action: 'تراجع', run: undo });
+      return true;
+    };
   } else if (what === 'category') {
     const c = ctx.catMap[cfg.id] || {};
     title = c.name || 'القسم';

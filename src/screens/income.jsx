@@ -77,7 +77,10 @@ export function Income() {
                   <span>المتوقع <Icon name="edit" size={13} /></span>
                   <Amount v={x.exp} hide={hide} />
                 </button>
-                <div className="src-num"><span>قبضت</span><Amount v={x.rec} tone="pos" hide={hide} /></div>
+                <button type="button" className="src-num is-edit" onClick={() => app.openEdit('received', x.id, { v: x.rec }, { ym, label: name, monthLabel: ymLabel(ym), rec: x.rec, exp: x.exp, list: x.list, day: def.day || 0 })} aria-label={'عدّل شكد قبضت من ' + name}>
+                  <span>قبضت <Icon name="edit" size={13} /></span>
+                  <Amount v={x.rec} tone="pos" hide={hide} />
+                </button>
                 <div className="src-num"><span>{x.over ? 'زيادة على المتوقع' : 'باقيلي'}</span><Amount v={x.over || x.rem} tone={x.over ? 'pos' : x.rem ? 'acc' : null} hide={hide} sign={x.over ? '+' : ''} /></div>
               </div>
               <Bar v={x.rec} max={Math.max(x.exp, x.rec, 1)} tone="pos" label={'المقبوض من ' + name} />

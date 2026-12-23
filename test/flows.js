@@ -159,6 +159,31 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   ok(/جمعية الشغل/.test(await fajrCard.locator('.src-deduct').innerText()), 'Fajr card shows the جمعية deduction: ' + (await fajrCard.locator('.src-deduct').innerText()).replace(/\n/g, ' '));
   await page.screenshot({ path: path.join(shots, '3-income.png') });
 
+  console.log('\n[3b] set the received total straight from the card');
+  const recBtn = fajrCard.locator('button.src-num', { hasText: 'قبضت' });
+  await recBtn.click();
+  await page.waitForSelector('.sheet #rec-v');
+  ok(/شكد قبضت من Fajr Group/.test(await page.locator('.sheet').innerText()), 'received sheet opens for Fajr Group');
+  await page.fill('#rec-v', '1500000');
+  ok(/ينسجل 125,000/.test(await page.locator('.sheet').innerText()), 'sheet explains the 125,000 difference');
+  await sleep(page, 700);
+  await page.screenshot({ path: path.join(shots, '3b-received.png') });
+  await page.locator('.sheet-foot button', { hasText: 'احفظ' }).click();
+  await sleep(page, 400);
+  t = await fresh(page);
+  ok(t.k === 'inc' && t.src === 'fajr' && t.a === 125000 && t.n === 'تكملة قبض', 'stored the difference as a receipt: ' + t.k + ' ' + t.a + ' ' + t.n);
+  ok(/1,500,000/.test(await recBtn.innerText()), 'Fajr card: received 1,500,000');
+  await recBtn.click();
+  await page.waitForSelector('.sheet #rec-v');
+  await page.fill('#rec-v', '1000000');
+  await page.locator('.sheet-foot button', { hasText: 'احفظ' }).click();
+  await sleep(page, 400);
+  ok(/1,000,000/.test(await recBtn.innerText()), 'lowered: received 1,000,000 (' + (await recBtn.innerText()).replace(/\n/g, ' ') + ')');
+  ok(/صار المقبوض من Fajr Group 1,000,000/.test(await toastText(page)), 'toast: ' + (await toastText(page)));
+  await page.click('.toast-act');
+  await sleep(page, 400);
+  ok(/1,500,000/.test(await recBtn.innerText()), 'undo brings back 1,500,000');
+
   console.log('\n[4] dollar expense');
   await page.click('.fab');
   await page.waitForSelector('.sheet .keypad');
