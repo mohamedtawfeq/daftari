@@ -108,7 +108,7 @@ export function IconBtn({ icon, label, onClick, badge, className, size = 22, ...
   return (
     <button type="button" {...rest} className={cx('iconbtn', className)} aria-label={label} title={label} onClick={onClick}>
       <Icon name={icon} size={size} />
-      {badge ? <span className="badge">{digits(badge > 9 ? '9+' : String(badge))}</span> : null}
+      {badge ? <span className="badge" data-n={badge > 9 ? '9+' : String(badge)}>{digits(badge > 9 ? '9+' : String(badge))}</span> : null}
     </button>
   );
 }
