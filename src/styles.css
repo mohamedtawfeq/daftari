@@ -634,8 +634,12 @@ button.card { text-align: start; color: inherit; font: inherit; }
 .dt { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; background: var(--card-2); min-width: 0; }
 .dt .lbl { font-size: 13px; }
 .dt-net { font-size: 17px; font-weight: 800; }
-.debt-ctl { display: flex; gap: 10px; align-items: center; }
-.debt-ctl .seg { flex: 1; max-width: 320px; }
+.debt-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+/* On a phone the four tabs get the whole row and «دين جديد» goes under them; side by side only when there is room. */
+.debt-ctl .seg { flex: 1 1 100%; }
+.debt-ctl .btn { flex: 1 1 100%; }
+.debt-ctl .seg-opt { min-width: 0; padding: 0 4px; font-size: 14px; }
+@media (min-width: 760px) { .debt-ctl { flex-wrap: nowrap; } .debt-ctl .seg { flex: 1 1 auto; max-width: 460px; } .debt-ctl .btn { flex: 0 0 auto; } }
 .debt { display: flex; flex-direction: column; gap: 10px; }
 .debt.is-closed { opacity: 0.6; }
 .debt-head { display: flex; align-items: center; gap: 12px; }

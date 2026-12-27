@@ -601,8 +601,11 @@ button.card { text-align: start; color: inherit; font: inherit; }
 .dt { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; background: var(--card-2); min-width: 0; }
 .dt .lbl { font-size: 13px; }
 .dt-net { font-size: 17px; font-weight: 800; }
-.debt-ctl { display: flex; gap: 10px; align-items: center; }
-.debt-ctl .seg { flex: 1; max-width: 320px; }
+.debt-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.debt-ctl .seg { flex: 1 1 100%; }
+.debt-ctl .btn { flex: 1 1 100%; }
+.debt-ctl .seg-opt { min-width: 0; padding: 0 4px; font-size: 14px; }
+@media (min-width: 760px) { .debt-ctl { flex-wrap: nowrap; } .debt-ctl .seg { flex: 1 1 auto; max-width: 460px; } .debt-ctl .btn { flex: 0 0 auto; } }
 .debt { display: flex; flex-direction: column; gap: 10px; }
 .debt.is-closed { opacity: 0.6; }
 .debt-head { display: flex; align-items: center; gap: 12px; }
@@ -1201,7 +1204,7 @@ button.onx-card { cursor: pointer; }
   } catch (e) {}
 })();
 window.DAFTARI_FIREBASE = {"apiKey": "AIzaSyCLiZmOHdN1YRIxWKkqeiO182fWh5A2dBQ", "authDomain": "daftari-4a62a.firebaseapp.com", "projectId": "daftari-4a62a", "storageBucket": "daftari-4a62a.firebasestorage.app", "messagingSenderId": "145295219381", "appId": "1:145295219381:web:1d3a85af2a2e12d7653cfc"};
-window.DAFTARI_BUILD = '5c16cc55820c';
+window.DAFTARI_BUILD = '4c0b17c55c13';
 // Always run the newest version: on open and whenever the app comes back to the screen, ask GitHub Pages for the page
 // past every cache; if it carries another build, load that one (once per build, so it can never loop).
 (function () {
