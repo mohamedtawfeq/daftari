@@ -1039,8 +1039,19 @@ button.card { text-align: start; color: inherit; font: inherit; }
 .tabbar { inset: auto max(16px, env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(max(16px, env(safe-area-inset-left, 0px)) + 74px); height: 64px; padding: 6px; gap: 2px; border-radius: 999px; background: linear-gradient(180deg, rgba(32, 32, 35, 0.94), rgba(14, 14, 16, 0.94)); border: 1px solid rgba(255, 255, 255, 0.09); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 20px 40px -12px rgba(0, 0, 0, 0.95); }
 .tab { border-radius: 999px; font-size: 10px; font-weight: 700; gap: 2px; color: #a3a3aa; min-height: 0; }
 .tab .ic { width: 22px; height: 22px; }
-.tab.is-on { background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); color: #fff; }
-.tab.is-on .ic { color: var(--acc-2); }
+.tab { position: relative; z-index: 1; transition: color 0.3s ease; }
+.tab.is-on { color: #fff; }
+.tab .ic { transition: color 0.3s ease, transform 0.3s var(--ease); }
+.tab.is-on .ic { color: var(--acc-2); animation: tab-pop 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.08s both; }
+@keyframes tab-pop { 0% { transform: scale(0.82); } 100% { transform: translateY(-1px) scale(1); } }
+/* the focus pill: one cell wide (6px padding, 2px gaps, 5 tabs); RTL, so tab i sits i cells to the left */
+.tab-pill { position: absolute; z-index: 0; top: 6px; bottom: 6px; inset-inline-start: 6px; width: calc((100% - 20px) / 5); pointer-events: none;
+  transform: translate3d(calc(var(--i) * (-100% - 2px)), 0, 0); transition: transform 0.55s cubic-bezier(0.3, 1.28, 0.45, 1), opacity 0.25s ease; will-change: transform; }
+.tab-pill > i { position: absolute; inset: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.045));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(255, 150, 80, 0.16), 0 8px 20px -10px rgba(255, 107, 44, 0.7); animation: tab-stretch 0.55s cubic-bezier(0.3, 1, 0.4, 1); }
+@keyframes tab-stretch { 0% { transform: scale(1); } 32% { transform: scale(1.22, 0.9); } 64% { transform: scale(0.97, 1.03); } 100% { transform: scale(1); } }
+.tab-pill.is-off { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .tab-pill, .tab-pill > i, .tab.is-on .ic { transition: none; animation: none; } }
 .fab { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; color: #1a0b03; background: radial-gradient(circle at 50% 28%, #ffb27a, #ff6b2c 55%, #d9480f); box-shadow: inset 0 1px 0 rgba(255, 225, 190, 0.6), 0 14px 34px -8px rgba(255, 98, 26, 0.9); }
 
 .onx .grid { gap: 14px; }
@@ -1262,3 +1273,7 @@ button.onx-card { cursor: pointer; }
 .bill.is-paid .amt { color: var(--text-2); }
 .commit-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 12px; }
 .onx-bills { border-radius: 30px; }
+
+/* «سجّل قبض» from a card: what's left, and a one-tap «كل الباقي» */
+.add-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 16px; background: rgba(255,255,255,.04); color: var(--t2); font-size: 13.5px; line-height: 1.5; }
+.add-rest .chip { flex: none; }

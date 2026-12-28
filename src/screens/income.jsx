@@ -109,7 +109,7 @@ export function Income() {
                   ))}
                 </ul>
               ) : <p className="hint">ما قبضت من {name} {isCur ? 'هذا الشهر لحد الآن' : 'بهذا الشهر'}.</p>}
-              <Btn icon="plus" onClick={() => app.openAdd({ type: 'inc', src: x.id, amount: isCur && x.rem ? x.rem : undefined })}>سجّل قبض من {name}</Btn>
+              <Btn icon="plus" onClick={() => app.openAdd({ type: 'inc', src: x.id, rest: isCur && x.rem > 0 ? x.rem : 0 })}>{x.rec ? 'ضيف دفعة ثانية من ' + name : 'سجّل قبض من ' + name}</Btn>
             </div>
           );
         })}

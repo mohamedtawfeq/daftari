@@ -197,8 +197,10 @@ export function AddSheet() {
     close();
   }
 
+  // Opened from a source card («سجّل قبض من …»): it is income from that source, so only the amount, note and day are asked.
+  const fromCard = !edit && preset.type === 'inc' && !!preset.src && type === 'inc' && src === preset.src;
   const saveLabel = edit ? 'احفظ التعديل'
-    : type === 'exp' ? 'سجّل المصروف' : type === 'inc' ? 'سجّل الوارد' : type === 'save' ? (jarDir === 'in' ? 'حط بالحصالة' : 'سجّل السحب')
+    : type === 'exp' ? 'سجّل المصروف' : type === 'inc' ? (preset.src && preset.rest !== undefined && src === preset.src ? 'سجّل القبض' : 'سجّل الوارد') : type === 'save' ? (jarDir === 'in' ? 'حط بالحصالة' : 'سجّل السحب')
     : mode === 'repay' ? 'سجّل الدفعة' : 'سجّل الدين';
 
   const dateChips = (
@@ -213,7 +215,7 @@ export function AddSheet() {
   );
 
   return (
-    <Sheet open={open} onClose={close} title={edit ? (type === 'debt' && mode !== 'repay' ? 'تعديل الدين' : type === 'jam' ? (edit.k === 'jamin' ? 'استلام الجمعية' : 'قسط الجمعية') : 'تعديل الحركة') : 'إضافة'} className="add-sheet"
+    <Sheet open={open} onClose={close} title={edit ? (type === 'debt' && mode !== 'repay' ? 'تعديل الدين' : type === 'jam' ? (edit.k === 'jamin' ? 'استلام الجمعية' : 'قسط الجمعية') : 'تعديل الحركة') : fromCard ? 'قبض من ' + ((ctx.p.sources[src] && ctx.p.sources[src].name) || '') : 'إضافة'} className="add-sheet"
       footer={
         <div className="add-foot">
           {edit ? <Btn kind="danger" icon="trash" onClick={remove}>احذف</Btn> : null}
@@ -221,7 +223,7 @@ export function AddSheet() {
         </div>
       }>
       <div className="add-body" ref={bodyRef}>
-        {!edit ? <Seg label="نوع الحركة" options={TYPES} value={type} onChange={setType} /> : null}
+        {!edit && !fromCard ? <Seg label="نوع الحركة" options={TYPES} value={type} onChange={setType} /> : null}
         <div className="add-amount">
           <div className={cx('add-amount-v', !value && 'is-empty')} aria-live="polite">
             <span className="amt-num">{entryText(amt, effCur)}</span>
@@ -239,9 +241,15 @@ export function AddSheet() {
             {cats.map((c) => <Chip key={c.id} role="radio" icon={c.icon} active={cat === c.id} onClick={() => setCat(c.id)}>{c.name}</Chip>)}
           </div>
         ) : null}
-        {type === 'inc' ? (
+        {type === 'inc' && !fromCard ? (
           <div className="chips-scroll" role="radiogroup" aria-label="المصدر">
             {ctx.sources.map((s) => <Chip key={s.id} role="radio" icon={s.kind === 'salary' ? 'briefcase' : s.kind === 'business' ? 'spark' : 'coins'} active={src === s.id} onClick={() => setSrc(s.id)}>{s.name}</Chip>)}
+          </div>
+        ) : null}
+        {type === 'inc' && !edit && preset.rest > 0 && src === preset.src ? (
+          <div className="add-rest">
+            <span>{'باقي عليه ' + fmt(preset.rest) + ' د.ع. اكتب اللي وصلك هالمرة'}</span>
+            <Chip small active={cur === 'IQD' && entryValue(amt) === preset.rest} onClick={() => { setCur('IQD'); setAmt(String(preset.rest)); }}>{'كل الباقي'}</Chip>
           </div>
         ) : null}
         {type === 'save' ? (
@@ -378,27 +386,56 @@ export function EditSheet() {
     body = <MoneyField id="plan-v" label={'المتوقع لـ ' + (cfg.monthLabel || '')} value={form.v || 0} onChange={set('v')} hint="المبلغ اللي تتوقع تقبضه هذا الشهر من هذا المصدر." />;
     onSave = () => { setPlan(cfg.ym, cfg.id, Math.round(form.v || 0)); toast('انحفظ المتوقع'); return true; };
   } else if (what === 'received') {
-    // The total received from one source in one month. Raising it records the difference as a receipt;
-    // lowering it trims the newest dinar receipts. Each receipt stays editable from the card's list.
-    title = 'شكد قبضت من ' + (cfg.label || '');
+    // Two ways in: add one more payment (the default: money often comes in parts), or set the month's total.
+    // Each receipt stays editable from the card's list.
+    const mode = form.mode || 'add';
+    const rec = cfg.rec || 0, exp = cfg.exp || 0;
+    const rest = Math.max(0, exp - rec);
+    const ym = cfg.ym;
+    const dim = daysInMonth(ym);
+    const payDay = ym === ctx.ym ? todayISO() : ym + '-' + String(Math.min(cfg.day || dim, dim)).padStart(2, '0');
+    const payTime = ym === ctx.ym ? nowTime() : '12:00';
+    title = 'قبضت من ' + (cfg.label || '');
+    const modeSeg = <Seg size="sm" label="شنو تريد؟" options={[{ value: 'add', label: 'ضيف دفعة' }, { value: 'total', label: 'عدّل المجموع' }]} value={mode} onChange={(m) => setForm((f) => Object.assign({}, f, { mode: m }))} />;
+    if (mode === 'add') {
+      const a = Math.max(0, Math.round(form.a || 0));
+      const after = rec + a;
+      body = (
+        <>
+          {modeSeg}
+          <MoneyField id="rec-add" label="شكد وصلك هالمرة؟" value={form.a || 0} onChange={set('a')}
+            hint={rec ? 'قبضت قبل ' + fmt(rec) + ' د.ع بـ ' + (cfg.monthLabel || '') + '. هاي دفعة تنضاف عليها.' : 'اكتب اللي وصلك، حتى لو جزء من المتوقع.'} />
+          {rest > 0 && a !== rest ? <div className="chips-row"><Chip small onClick={() => set('a')(rest)}>{'كل الباقي (' + compact(rest) + ')'}</Chip></div> : null}
+          {a ? <p className="hint">{'يصير المقبوض ' + fmt(after) + ' د.ع' + (exp ? (after >= exp ? '، وما يبقى شي.' : '، ويبقى ' + fmt(exp - after) + '.') : '.')}</p> : null}
+        </>
+      );
+      onSave = () => {
+        if (!a) { toast('اكتب شكد وصلك', { icon: 'alert', tone: 'warn' }); return false; }
+        const tx = { k: 'inc', a, c: 'IQD', src: cfg.id, d: payDay, t: payTime };
+        if (rec) tx.n = 'دفعة';
+        addTx(tx).then((id) => {
+          if (ym === ctx.ym) offerSaving(app, a, cfg.label || 'الوارد');
+          else toast('انضافت دفعة ' + fmt(a) + ' د.ع من ' + cfg.label, { icon: 'arrow-in', action: 'تراجع', run: () => putTx(ym, id, null) });
+        });
+        return true;
+      };
+    } else {
     const target = Math.max(0, Math.round(form.v || 0));
-    const diff = target - (cfg.rec || 0);
+    const diff = target - rec;
     body = (
       <>
+        {modeSeg}
         <MoneyField id="rec-v" label={'قبضت لـ ' + (cfg.monthLabel || '')} value={form.v || 0} onChange={set('v')}
-          hint={'المتوقع ' + fmt(cfg.exp || 0) + ' د.ع. اكتب المجموع اللي وصلك فعلاً، والباقي ينحسب وحده.'} />
-        {cfg.exp && cfg.exp !== target ? <div className="chips-row"><Chip small onClick={() => set('v')(cfg.exp)}>{'قبضت كامل المتوقع (' + compact(cfg.exp) + ')'}</Chip></div> : null}
+          hint={'المتوقع ' + fmt(exp) + ' د.ع. اكتب المجموع اللي وصلك فعلاً، والباقي ينحسب وحده.'} />
+        {exp && exp !== target ? <div className="chips-row"><Chip small onClick={() => set('v')(exp)}>{'قبضت كامل المتوقع (' + compact(exp) + ')'}</Chip></div> : null}
         {diff ? <p className="hint">{diff > 0 ? 'ينسجل ' + fmt(diff) + ' د.ع قبض جديد.' : 'ينقص ' + fmt(-diff) + ' د.ع من آخر القبضات.'}</p> : null}
       </>
     );
     onSave = () => {
       if (!diff) return true;
-      const ym = cfg.ym;
       if (diff > 0) {
-        const dim = daysInMonth(ym);
-        const d = ym === ctx.ym ? todayISO() : ym + '-' + String(Math.min(cfg.day || dim, dim)).padStart(2, '0');
-        const tx = { k: 'inc', a: diff, c: 'IQD', src: cfg.id, d, t: ym === ctx.ym ? nowTime() : '12:00' };
-        if (cfg.rec) tx.n = 'تكملة قبض';
+        const tx = { k: 'inc', a: diff, c: 'IQD', src: cfg.id, d: payDay, t: payTime };
+        if (rec) tx.n = 'تكملة قبض';
         addTx(tx).then((id) => {
           if (ym === ctx.ym) offerSaving(app, diff, cfg.label || 'الوارد');
           else toast('صار المقبوض من ' + cfg.label + ' ' + fmt(target) + ' د.ع', { icon: 'arrow-in', action: 'تراجع', run: () => putTx(ym, id, null) });
@@ -420,6 +457,7 @@ export function EditSheet() {
       else toast('صار المقبوض من ' + cfg.label + ' ' + fmt(target) + ' د.ع', { icon: 'check', action: 'تراجع', run: undo });
       return true;
     };
+    }
   } else if (what === 'category') {
     const c = ctx.catMap[cfg.id] || {};
     title = c.name || 'القسم';

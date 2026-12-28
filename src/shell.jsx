@@ -125,10 +125,15 @@ export function SyncBadge() {
 
 export function TabBar() {
   const app = useApp();
+  const tabs = NAV.filter((n) => n.tab);
+  const idx = tabs.findIndex((n) => n.id === app.route);
   return (
     <>
       <nav className="tabbar" aria-label="التنقل">
-        {NAV.filter((n) => n.tab).map((n) => (
+        {/* One focus pill that slides to the tapped tab (spring), stretching a touch on the way; the inner part is
+            keyed by the tab so its stretch replays on every move. */}
+        <span className={cx('tab-pill', idx < 0 && 'is-off')} style={{ '--i': Math.max(0, idx) }} aria-hidden="true"><i key={idx} /></span>
+        {tabs.map((n) => (
           <button key={n.id} type="button" className={cx('tab', app.route === n.id && 'is-on')} aria-current={app.route === n.id ? 'page' : undefined} onClick={() => app.nav(n.id)}>
             <Icon name={n.icon} size={25} fill={app.route === n.id} />
             <span>{n.label}</span>
