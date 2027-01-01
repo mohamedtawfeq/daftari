@@ -5,9 +5,9 @@ import { AppCtx } from './appctx.js';
 import { LOGO } from './logo.js';
 import { init, preloadCache, subscribe, getState, replaceAll, markSeen, seenNow, autoPostJams } from './store.js';
 import { compute, alerts as buildAlerts } from './calc.js';
-import { setDigits, todayISO, fmt, digits } from './util.js';
+import { setDigits, todayISO, fmt, digits, reduceMotion } from './util.js';
 import { ToastHost, toast } from './ui.jsx';
-import { Sidebar, TabBar, NAV, Ambient, useSwipeTabs } from './shell.jsx';
+import { Sidebar, TabBar, NAV, Ambient } from './shell.jsx';
 import { AddSheet, AlertsSheet, EditSheet } from './sheets.jsx';
 import { PhotoSheet } from './photo.jsx';
 import { CalcSheet } from './calculator.jsx';
@@ -26,6 +26,7 @@ import { Debts } from './screens/debts.jsx';
 import { Profile } from './screens/profile.jsx';
 
 const ROUTES = NAV.map((n) => n.id);
+const TAB_IDS = NAV.filter((n) => n.tab).map((n) => n.id);
 const ORDER = Object.fromEntries(ROUTES.map((r, i) => [r, i]));
 const routeFromHash = () => { const r = (location.hash || '').replace('#', ''); return ROUTES.includes(r) ? r : 'home'; };
 
@@ -110,9 +111,134 @@ function App() {
     }
   }, [ctx, st.mode, st.ready]);
 
-  const navRef = useRef(null);
-  navRef.current = (r) => nav(r);
-  useSwipeTabs(routeRef, navRef);
+  // ---------- pager: the tab pages sit side by side like one strip ----------
+  // A swipe (or a tap on another tab) renders the page it heads to beside this one (RTL: the next tab on the left),
+  // the two slide together, and at the end that same page becomes the live one: no fade, nothing redrawn.
+  const [peek, setPeek] = useState(null); // { r, side: 'next' | 'prev', top }
+  const pg = useRef({ busy: false });
+  const P = pg.current;
+  P.show = (r, side) => {
+    const main = document.getElementById('main');
+    const top = window.scrollY + ((main && parseFloat(getComputedStyle(main).paddingTop)) || 0);
+    document.documentElement.classList.add('is-paging');
+    ReactDOM.flushSync(() => setPeek({ r, side, top }));
+  };
+  P.slide = (x, ms, ease) => {
+    const main = document.getElementById('main'); if (!main) return;
+    main.style.transition = ms ? 'transform ' + ms + 'ms ' + (ease || 'cubic-bezier(.25,.8,.25,1)') : 'none';
+    main.style.transform = x ? 'translate3d(' + x.toFixed(1) + 'px,0,0)' : '';
+  };
+  P.pill = (p) => { const bar = document.querySelector('.tabbar'); if (!bar) return; if (p) bar.style.setProperty('--p', String(p)); else bar.style.removeProperty('--p'); };
+  P.commit = (r) => {
+    ReactDOM.flushSync(() => { pending.current = null; setEnter({ dir: 'pager', vt: false }); setParams({}); setRoute(r); setPeek(null); });
+    window.scrollTo(0, 0);
+    P.slide(0, 0);
+    P.pill(0);
+    document.documentElement.classList.remove('is-paging', 'is-swiping');
+    P.busy = false;
+    if (location.hash.replace('#', '') !== r) { try { location.hash = r; } catch (e) { /* ignore */ } }
+  };
+  P.cancel = () => {
+    document.documentElement.classList.remove('is-swiping');
+    P.pill(0);
+    P.slide(0, 300, 'cubic-bezier(.2,.9,.3,1.12)');
+    setTimeout(() => { if (P.drag) return; ReactDOM.flushSync(() => setPeek(null)); P.slide(0, 0); document.documentElement.classList.remove('is-paging'); P.busy = false; }, 310);
+  };
+  P.canPage = (r) => {
+    const bar = document.querySelector('.tabbar');
+    return TAB_IDS.includes(r) && TAB_IDS.includes(routeRef.current) && r !== routeRef.current && !reduceMotion()
+      && !!bar && getComputedStyle(bar).display !== 'none';
+  };
+  /** A tap on another tab: slide the strip to it. */
+  P.tapTo = (r) => {
+    if (P.busy) return;
+    const from = TAB_IDS.indexOf(routeRef.current), to = TAB_IDS.indexOf(r);
+    const side = to > from ? 'next' : 'prev';
+    P.busy = true;
+    P.show(r, side);
+    P.pill(to - from);
+    const W = window.innerWidth;
+    requestAnimationFrame(() => P.slide(side === 'next' ? W : -W, 340));
+    setTimeout(() => P.commit(r), 360);
+  };
+  useEffect(() => {
+    // Swipe sideways: the page follows the finger 1:1 with the next one coming in beside it; past about a third of
+    // the screen, or a quick flick, it slides on; otherwise back. Scrolling up and down, sideways scrollers, inputs,
+    // open sheets and the screen edges (the browser's own back swipe) are left alone.
+    const html = document.documentElement;
+    let g = null;
+    const scrollsX = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth + 2) { const o = getComputedStyle(n).overflowX; if (o === 'auto' || o === 'scroll') return true; }
+      }
+      return false;
+    };
+    const start = (e) => {
+      g = null;
+      if (P.busy || e.touches.length !== 1 || html.classList.contains('has-sheet') || reduceMotion()) return;
+      const i = TAB_IDS.indexOf(routeRef.current);
+      const t = e.target;
+      if (i < 0 || !t.closest || !t.closest('#main') || t.closest('input, textarea, select, [contenteditable], .photo-view, [data-noswipe]') || scrollsX(t)) return;
+      const bar = document.querySelector('.tabbar');
+      if (!bar || getComputedStyle(bar).display === 'none') return;
+      const p0 = e.touches[0];
+      if (p0.clientX < 20 || p0.clientX > window.innerWidth - 20) return;
+      g = { x: p0.clientX, y: p0.clientY, axis: null, dx: 0, i, side: null, lt: performance.now(), lx: p0.clientX, v: 0 };
+    };
+    const move = (e) => {
+      if (!g) return;
+      const p0 = e.touches[0];
+      const dx = p0.clientX - g.x, dy = p0.clientY - g.y;
+      if (!g.axis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) < Math.abs(dy) * 1.2) { g = null; return; }
+        g.axis = 'x'; g.x = p0.clientX - Math.sign(dx) * 2; P.drag = true;
+        html.classList.add('is-swiping');
+      }
+      if (e.cancelable) e.preventDefault();
+      const now = performance.now();
+      g.v = 0.7 * g.v + 0.3 * ((p0.clientX - g.lx) / Math.max(1, now - g.lt)); g.lx = p0.clientX; g.lt = now;
+      const d = p0.clientX - g.x;
+      g.dx = d;
+      const side = d > 0 ? 'next' : 'prev';
+      const to = TAB_IDS[g.i + (d > 0 ? 1 : -1)];
+      if (to && g.side !== side) { g.side = side; P.show(to, side); }
+      if (!to && g.side) { g.side = null; ReactDOM.flushSync(() => setPeek(null)); }
+      const W = window.innerWidth;
+      P.slide(to ? d : d * 0.18, 0);
+      P.pill(to ? Math.max(-1, Math.min(1, d / W)).toFixed(3) : 0);
+    };
+    const end = () => {
+      if (!g) return;
+      const s = g; g = null; P.drag = false;
+      if (s.axis !== 'x') return;
+      html.classList.remove('is-swiping');
+      const W = window.innerWidth;
+      const dir = s.dx > 0 ? 1 : -1;
+      const to = TAB_IDS[s.i + dir];
+      const flick = Math.abs(s.v) > 0.45 && Math.sign(s.v) === dir && Math.abs(s.dx) > 30;
+      if (to && s.side && (Math.abs(s.dx) > W * 0.3 || flick)) {
+        P.busy = true;
+        const ms = Math.round(Math.max(150, Math.min(320, ((W - Math.abs(s.dx)) / W) * 420)));
+        P.pill(dir);
+        P.slide(dir * W, ms, 'cubic-bezier(.2,.75,.25,1)');
+        setTimeout(() => P.commit(to), ms + 10);
+        return;
+      }
+      P.busy = true;
+      P.cancel();
+    };
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', end);
+    return () => {
+      document.removeEventListener('touchstart', start);
+      document.removeEventListener('touchmove', move);
+      document.removeEventListener('touchend', end);
+      document.removeEventListener('touchcancel', end);
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -133,6 +259,7 @@ function App() {
     setEnter({ dir, vt: false }); setParams(p || {}); setRoute(r);
   }
   function nav(r, p) {
+    if (!p && pg.current.canPage(r)) { pg.current.tapTo(r); return; }
     if (location.hash.replace('#', '') !== r) { try { location.hash = r; } catch (e) { /* ignore */ } }
     go(r, p);
   }
@@ -149,7 +276,9 @@ function App() {
   if (!ctx) return <Boot />;
 
   const app = { st, ctx, route, params, nav, sheet, openAdd, openTx, openEdit, openSheet, closeSheet, hide, setHide, alerts: alertList, seen, unseen, startFresh };
-  const Screen = { home: Home, activity: Activity, income: Income, expenses: Expenses, savings: Savings, advisor: Advisor, debts: Debts, profile: Profile }[route] || Home;
+  const SCREENS = { home: Home, activity: Activity, income: Income, expenses: Expenses, savings: Savings, advisor: Advisor, debts: Debts, profile: Profile };
+  const Screen = SCREENS[route] || Home;
+  const Peek = peek ? SCREENS[peek.r] : null;
   return (
     <AppCtx.Provider value={app}>
       <Ambient />
@@ -160,6 +289,8 @@ function App() {
           <div className="screen" data-dir={enter.dir} key={route + JSON.stringify(params)}>
             <Screen />
           </div>
+          {/* the page a swipe or tab tap is heading to; same key as it will have, so it stays when it takes over */}
+          {Peek ? <div className={'screen is-peek is-' + peek.side} data-dir="pager" key={peek.r + '{}'} style={{ top: peek.top + 'px' }} aria-hidden="true"><Peek /></div> : null}
         </main>
         <TabBar />
         <AddSheet />

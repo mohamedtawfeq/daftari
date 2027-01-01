@@ -27,16 +27,18 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { failed++; consol
   ok(samples[samples.length - 1][1] === '74' || /\d+/.test(samples[samples.length - 1][1]), 'number counted to ' + samples[samples.length - 1][1]);
   await page.screenshot({ path: path.join(out, 'ring-end.png'), clip: { x: 0, y: 150, width: 390, height: 360 } });
 
-  console.log('[nav] a page change: the new page slides in from its side, short, no full-page snapshot');
+  console.log('[nav] a tab tap: the pages slide side by side, no snapshot, no fade');
   await page.evaluate(() => { window.__vt = 0; const o = document.startViewTransition.bind(document); document.startViewTransition = (cb) => { window.__vt++; return o(cb); }; });
   const t0 = Date.now();
   await page.evaluate(() => { const b = [...document.querySelectorAll('.tab')].find((x) => x.textContent.includes('الادخار')); b.click(); });
   await page.waitForSelector('.target-card', { timeout: 2000 });
   const shownIn = Date.now() - t0;
+  await page.waitForTimeout(450);
   const nav = await page.evaluate(() => { const s = document.querySelector('.screen'); const a = s.getAnimations()[0]; return { dir: s.getAttribute('data-dir'), ms: a ? a.effect.getTiming().duration : 0 }; });
   await page.screenshot({ path: path.join(out, 'nav-mid.png') });
   ok((await page.evaluate(() => window.__vt)) === 0, 'no view transition (no frozen snapshot)');
-  ok(nav.dir === 'back' && nav.ms > 0 && nav.ms <= 300, 'slides in from its side, ' + nav.dir + ' ' + nav.ms + 'ms');
+  ok(await page.evaluate(() => document.querySelectorAll('.screen').length === 1 && document.querySelector('.screen').dataset.dir === 'pager'), 'tab tap slides the pages as one strip, then the new page is the live one (' + nav.dir + ')');
+  ok(await page.evaluate(() => getComputedStyle(document.querySelector('.screen')).opacity === '1'), 'no fade at any point');
   ok(shownIn < 600, 'new page on screen in ' + shownIn + 'ms');
   await page.waitForTimeout(500);
   ok((await page.locator('.target-card').count()) === 1, 'savings page shown');
@@ -60,7 +62,7 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { failed++; consol
     await swipe(300, 420, -170, 4, 220);
     ok(await route() === 'income', 'swipe left: back to income');
     await swipe(150, 420, 40, 0, 500);
-    ok(await route() === 'income' && await page.evaluate(() => !document.getElementById('main').style.transform), 'short slow drag springs back');
+    ok(await route() === 'income' && await page.evaluate(() => !document.getElementById('main').style.transform && !document.querySelector('.is-peek')), 'short slow drag springs back, the peeked page goes away');
     await swipe(200, 600, 30, -260, 250);
     ok(await route() === 'income', 'a vertical scroll never changes page');
     await swipe(300, 420, -170, 4, 220); await swipe(300, 420, -170, 4, 220);
