@@ -123,6 +123,93 @@ export function SyncBadge() {
   );
 }
 
+/**
+ * Swipe the page sideways to move through the tab-bar pages in their order. The app is right-to-left, so the next
+ * tab sits to the left: dragging right brings it in, dragging left goes back. The page follows the finger (with a
+ * soft pull at the first and last tab) and the focus pill in the tab bar slides along; letting go past ~70px, or a
+ * quick flick, switches page, otherwise it springs back. Sideways scrollers, inputs, sheets and the screen edges
+ * (the browser's own back swipe) are left alone.
+ */
+export function useSwipeTabs(routeRef, navRef) {
+  useEffect(() => {
+    const TABS = NAV.filter((n) => n.tab).map((n) => n.id);
+    const html = document.documentElement;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let g = null;
+    const scrollsX = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        if (n.scrollWidth > n.clientWidth + 2) { const o = getComputedStyle(n).overflowX; if (o === 'auto' || o === 'scroll') return true; }
+      }
+      return false;
+    };
+    const paint = (main, x, op, tr) => {
+      if (!main) return;
+      main.style.transition = tr || '';
+      main.style.transform = x ? 'translate3d(' + x.toFixed(1) + 'px,0,0)' : '';
+      main.style.opacity = op == null ? '' : String(op);
+    };
+    const start = (e) => {
+      g = null;
+      if (e.touches.length !== 1 || html.classList.contains('has-sheet')) return;
+      const i = TABS.indexOf(routeRef.current);
+      const t = e.target;
+      if (i < 0 || !t.closest || !t.closest('#main') || t.closest('input, textarea, select, [contenteditable], .photo-view, [data-noswipe]') || scrollsX(t)) return;
+      const p = e.touches[0];
+      if (p.clientX < 20 || p.clientX > window.innerWidth - 20) return;
+      g = { x: p.clientX, y: p.clientY, t: performance.now(), axis: null, dx: 0, i, main: document.getElementById('main'), bar: document.querySelector('.tabbar') };
+    };
+    const move = (e) => {
+      if (!g) return;
+      const p = e.touches[0];
+      const dx = p.clientX - g.x, dy = p.clientY - g.y;
+      if (!g.axis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        if (Math.abs(dx) < Math.abs(dy) * 1.2) { g = null; return; } // a scroll, not a swipe
+        g.axis = 'x';
+        html.classList.add('is-swiping');
+      }
+      if (e.cancelable) e.preventDefault();
+      g.dx = dx;
+      const dir = dx > 0 ? 1 : -1;
+      const can = !!TABS[g.i + dir];
+      if (!reduce) paint(g.main, can ? dx * 0.42 : dx * 0.14, can ? 1 - Math.min(0.4, Math.abs(dx) / 520) : null);
+      if (g.bar) g.bar.style.setProperty('--p', can ? (dir * Math.min(1, Math.abs(dx) / (window.innerWidth * 0.55))).toFixed(3) : '0');
+    };
+    const end = () => {
+      if (!g) return;
+      const s = g; g = null;
+      if (s.axis !== 'x') return;
+      html.classList.remove('is-swiping');
+      const v = Math.abs(s.dx) / Math.max(1, performance.now() - s.t);
+      const dir = s.dx > 0 ? 1 : -1;
+      const to = TABS[s.i + dir];
+      if (to && (Math.abs(s.dx) > 70 || (Math.abs(s.dx) > 28 && v > 0.45))) {
+        if (s.bar) s.bar.style.setProperty('--p', String(dir)); // the pill springs on to the new tab right away
+        if (!reduce) paint(s.main, dir * 90, 0, 'transform .13s cubic-bezier(.4,0,1,1), opacity .13s linear');
+        setTimeout(() => {
+          paint(s.main, 0, null);
+          navRef.current(to);
+          requestAnimationFrame(() => requestAnimationFrame(() => { if (s.bar) s.bar.style.removeProperty('--p'); }));
+        }, reduce ? 0 : 120);
+        return;
+      }
+      if (s.bar) s.bar.style.removeProperty('--p');
+      paint(s.main, 0, null, 'transform .34s cubic-bezier(.2,.9,.3,1.15), opacity .25s ease');
+      setTimeout(() => { if (s.main && !g) s.main.style.transition = ''; }, 360);
+    };
+    document.addEventListener('touchstart', start, { passive: true });
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', end);
+    return () => {
+      document.removeEventListener('touchstart', start);
+      document.removeEventListener('touchmove', move);
+      document.removeEventListener('touchend', end);
+      document.removeEventListener('touchcancel', end);
+    };
+  }, []);
+}
+
 export function TabBar() {
   const app = useApp();
   const tabs = NAV.filter((n) => n.tab);

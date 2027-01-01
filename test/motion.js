@@ -41,6 +41,33 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { failed++; consol
   await page.waitForTimeout(500);
   ok((await page.locator('.target-card').count()) === 1, 'savings page shown');
 
+  console.log('[swipe] sideways swipe moves through the tab pages in tab-bar order (RTL: right = next)');
+  {
+    await page.addStyleTag({ content: '.toast-host, .toasts, .toast { display: none !important; }' });
+    await page.evaluate(() => { location.hash = 'home'; }); await page.waitForTimeout(500);
+    const cdp = await page.context().newCDPSession(page);
+    const route = () => page.evaluate(() => location.hash.replace('#', '') || 'home');
+    const swipe = async (x0, y0, dx, dy, ms) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+      for (let k = 1; k <= 12; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + dx * k / 12, y: y0 + dy * k / 12 }] }); await page.waitForTimeout(ms / 12); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(650);
+    };
+    await swipe(120, 420, 170, 6, 220);
+    ok(await route() === 'income', 'swipe right: home → income');
+    await swipe(120, 420, 170, 6, 220);
+    ok(await route() === 'expenses', 'swipe right: income → expenses');
+    await swipe(300, 420, -170, 4, 220);
+    ok(await route() === 'income', 'swipe left: back to income');
+    await swipe(150, 420, 40, 0, 500);
+    ok(await route() === 'income' && await page.evaluate(() => !document.getElementById('main').style.transform), 'short slow drag springs back');
+    await swipe(200, 600, 30, -260, 250);
+    ok(await route() === 'income', 'a vertical scroll never changes page');
+    await swipe(300, 420, -170, 4, 220); await swipe(300, 420, -170, 4, 220);
+    ok(await route() === 'home', 'nothing before the first tab');
+    ok(await page.evaluate(() => { const a = document.querySelector('.tab-pill').getBoundingClientRect(), b = document.querySelector('.tab.is-on').getBoundingClientRect(); return Math.abs(a.left - b.left) < 2; }), 'focus pill ends on the active tab');
+  }
+
   console.log('[ambient] specks drift gently behind the app');
   const snap = () => page.evaluate(() => {
     const c = document.querySelector('.ambient canvas');

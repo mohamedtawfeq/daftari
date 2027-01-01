@@ -7,7 +7,7 @@ import { init, preloadCache, subscribe, getState, replaceAll, markSeen, seenNow,
 import { compute, alerts as buildAlerts } from './calc.js';
 import { setDigits, todayISO, fmt, digits } from './util.js';
 import { ToastHost, toast } from './ui.jsx';
-import { Sidebar, TabBar, NAV, Ambient } from './shell.jsx';
+import { Sidebar, TabBar, NAV, Ambient, useSwipeTabs } from './shell.jsx';
 import { AddSheet, AlertsSheet, EditSheet } from './sheets.jsx';
 import { PhotoSheet } from './photo.jsx';
 import { CalcSheet } from './calculator.jsx';
@@ -109,6 +109,10 @@ function App() {
       try { sessionStorage.setItem('daftari.toast', day); } catch (e) { /* ignore */ }
     }
   }, [ctx, st.mode, st.ready]);
+
+  const navRef = useRef(null);
+  navRef.current = (r) => nav(r);
+  useSwipeTabs(routeRef, navRef);
 
   useEffect(() => {
     const onKey = (e) => {
