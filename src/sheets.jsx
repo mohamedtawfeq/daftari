@@ -8,7 +8,7 @@ import { Sheet, Seg, Chip, Btn, Keypad, entryText, entryValue, MoneyField, TextF
 import { addTx, putTx, moveTx, putDebt, patchProfile, setPlan, markSeen } from './store.js';
 import { fmt, fmtUSD, fmtCur, curLabel, digits, todayISO, addDays, nowTime, ymOf, uid, roundTo, relDay, pct, compact, parseNum, ltr, ymAdd, ymDiff, ymLabel, ymName, daysInMonth } from './util.js';
 import { txIQD } from './calc.js';
-import { PhotoButton, removePhoto } from './photo.jsx';
+import { PhotoButton, removePhoto, SrcLogoButton } from './photo.jsx';
 
 const TYPES = [
   { value: 'exp', label: 'مصروف' },
@@ -249,7 +249,7 @@ export function AddSheet() {
         ) : null}
         {type === 'inc' && !fromCard ? (
           <div className="chips-scroll" role="radiogroup" aria-label="المصدر">
-            {ctx.sources.map((s) => <Chip key={s.id} role="radio" icon={s.kind === 'salary' ? 'briefcase' : s.kind === 'business' ? 'spark' : 'coins'} active={src === s.id} onClick={() => setSrc(s.id)}>{s.name}</Chip>)}
+            {ctx.sources.map((s) => <Chip key={s.id} role="radio" img={s.logo} icon={s.kind === 'salary' ? 'briefcase' : s.kind === 'business' ? 'spark' : 'coins'} active={src === s.id} onClick={() => setSrc(s.id)}>{s.name}</Chip>)}
           </div>
         ) : null}
         {type === 'inc' && !edit && preset.rest > 0 && src === preset.src ? (
@@ -372,7 +372,14 @@ export function EditSheet() {
     title = cfg.id ? 'مصدر الدخل' : 'مصدر دخل جديد';
     body = (
       <>
-        <TextField id="src-name" label="الاسم" value={form.name || ''} onChange={set('name')} placeholder="مثلاً Fajr Group" autoFocus />
+        {cfg.id ? (
+          <div className="src-logo-row">
+            <SrcLogoButton id={cfg.id} logo={(ctx.p.sources[cfg.id] || {}).logo} name={form.name || ''} className="is-lg" back={() => app.openEdit('source', cfg.id, Object.assign({}, form))} />
+            <span className="src-logo-row-t"><b>اللوكو</b><small>{(ctx.p.sources[cfg.id] || {}).logo ? 'دوس عليه حتى تغيّره' : 'دوس حتى تضيف صورة أو لوكو'}</small></span>
+            {(ctx.p.sources[cfg.id] || {}).logo ? <Btn size="sm" kind="ghost" onClick={() => { patchProfile({ sources: { [cfg.id]: { logo: null } } }); toast('انشال اللوكو', { icon: 'trash' }); }}>شيله</Btn> : null}
+          </div>
+        ) : null}
+        <TextField id="src-name" label="الاسم" value={form.name || ''} onChange={set('name')} placeholder="مثلاً Fajr Group" autoFocus={!cfg.id} />
         <Seg label="النوع" options={[{ value: 'salary', label: 'راتب' }, { value: 'business', label: 'شركتي' }, { value: 'side', label: 'دخل جانبي' }]} value={form.kind || 'salary'} onChange={set('kind')} />
         <MoneyField id="src-exp" label="المتوقع كل شهر" value={form.expected || 0} onChange={set('expected')} hint="للأشهر الجاية. كل شهر تكدر تعدله وحده من صفحة الواردات." />
         <label className="field" htmlFor="src-day"><span className="field-label">يوم القبض بالشهر</span><span className="field-box"><input id="src-day" inputMode="numeric" value={form.day ? digits(String(form.day)) : ''} placeholder={digits('1')} onChange={(e) => set('day')(Math.max(0, Math.min(31, Math.round(parseNum(e.target.value)))))} /></span></label>

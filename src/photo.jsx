@@ -1,18 +1,20 @@
 /** @jsx h */
 /** @jsxFrag Fragment */
-// Profile photo: pick an image, frame it in a circle (drag to move, pinch / slider / wheel to zoom), and keep a
-// small 360px JPEG in the profile itself, so it syncs with everything else and works without any upload service.
+// Profile photo and income-source logos: pick an image, frame it (drag to move, pinch / slider / wheel to zoom), and
+// keep a small JPEG in the profile itself (photo: 360px circle; logo: 200px rounded square), so it syncs with
+// everything else and works without any upload service.
 const { createElement: h, Fragment, useState, useEffect, useRef } = React;
 import { Icon } from './icons.jsx';
 import { useApp } from './appctx.js';
-import { Sheet, Btn, Slider, toast } from './ui.jsx';
+import { Sheet, Btn, Slider, Seg, toast, cx } from './ui.jsx';
 import { patchProfile } from './store.js';
 
 const VIEW = 264;
 const OUT = 360;
 
-/** A hidden file input and a function that opens it; the chosen image opens the framing sheet. */
-export function usePhotoPicker() {
+/** A hidden file input and a function that opens it; the chosen image opens the framing sheet.
+ *  target: none for the profile photo, or { kind: 'source', id, name, back } for an income source's logo. */
+export function usePhotoPicker(target) {
   const app = useApp();
   const ref = useRef(null);
   const onChange = (e) => {
@@ -20,7 +22,7 @@ export function usePhotoPicker() {
     e.target.value = '';
     if (!f) return;
     if (!/^image\//.test(f.type || 'image/')) { toast('اختار صورة', { icon: 'alert', tone: 'warn' }); return; }
-    app.openSheet({ kind: 'photo', src: URL.createObjectURL(f) });
+    app.openSheet({ kind: 'photo', src: URL.createObjectURL(f), target: target || null });
   };
   const input = <input ref={ref} type="file" accept="image/*" className="sr" tabIndex={-1} aria-hidden="true" onChange={onChange} />;
   return { input, open: () => ref.current && ref.current.click() };
@@ -33,19 +35,30 @@ export function PhotoSheet() {
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [busy, setBusy] = useState(false);
+  const [light, setLight] = useState(false); // logo background: light for dark logos with a see-through background
   const drag = useRef(null);
   const pts = useRef(new Map());
+  const target = (cfg && cfg.target) || null;
+  const isLogo = !!(target && target.kind === 'source');
 
   useEffect(() => {
     if (!cfg) return undefined;
     const im = new Image();
-    im.onload = () => { setImg(im); setZoom(1); setPos({ x: 0, y: 0 }); };
+    im.onload = () => {
+      setImg(im); setPos({ x: 0, y: 0 });
+      if (isLogo) {
+        // a logo starts whole inside the square, and on a light background if it is dark and see-through
+        setZoom(Math.min(1, Math.min(VIEW / im.naturalWidth, VIEW / im.naturalHeight) / Math.max(VIEW / im.naturalWidth, VIEW / im.naturalHeight)));
+        setLight(darkSeeThrough(im));
+      } else setZoom(1);
+    };
     im.onerror = () => { toast('ما گدرنا نفتح هالصورة', { icon: 'alert', tone: 'warn' }); app.closeSheet(); };
     im.src = cfg.src;
     return () => { try { URL.revokeObjectURL(cfg.src); } catch (e) { /* ignore */ } setImg(null); };
   }, [cfg && cfg.src]);
 
   const base = img ? Math.max(VIEW / img.naturalWidth, VIEW / img.naturalHeight) : 1;
+  const minZ = isLogo && img ? Math.min(1, Math.min(VIEW / img.naturalWidth, VIEW / img.naturalHeight) / base) : 1;
   const s = base * zoom;
   const w = img ? img.naturalWidth * s : VIEW;
   const hh = img ? img.naturalHeight * s : VIEW;
@@ -55,7 +68,7 @@ export function PhotoSheet() {
     const my = img ? Math.max(0, (img.naturalHeight * ss - VIEW) / 2) : 0;
     return { x: Math.max(-mx, Math.min(mx, p.x)), y: Math.max(-my, Math.min(my, p.y)) };
   };
-  const setZ = (z) => { const nz = Math.max(1, Math.min(4, z)); setZoom(nz); setPos((p) => clampPos(p, nz)); };
+  const setZ = (z) => { const nz = Math.max(minZ, Math.min(4, z)); setZoom(nz); setPos((p) => clampPos(p, nz)); };
 
   const down = (e) => {
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -82,42 +95,50 @@ export function PhotoSheet() {
     if (!img || busy) return;
     setBusy(true);
     try {
+      const out = isLogo ? 200 : OUT;
       const c = document.createElement('canvas');
-      c.width = OUT; c.height = OUT;
+      c.width = out; c.height = out;
       const g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
-      const src = VIEW / s;
-      const sx = img.naturalWidth / 2 - (VIEW / 2 + pos.x) / s;
-      const sy = img.naturalHeight / 2 - (VIEW / 2 + pos.y) / s;
-      g.fillStyle = '#111';
-      g.fillRect(0, 0, OUT, OUT);
-      g.drawImage(img, sx, sy, src, src, 0, 0, OUT, OUT);
+      g.fillStyle = isLogo && light ? '#f4f4f5' : '#111';
+      g.fillRect(0, 0, out, out);
+      // the view (VIEW×VIEW) maps to the canvas; the image sits centred, scaled by s, moved by pos
+      const k = out / VIEW;
+      const dw = img.naturalWidth * s * k, dh = img.naturalHeight * s * k;
+      g.drawImage(img, (out - dw) / 2 + pos.x * k, (out - dh) / 2 + pos.y * k, dw, dh);
       let q = 0.86;
       let url = c.toDataURL('image/jpeg', q);
-      while (url.length > 90000 && q > 0.5) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }
-      patchProfile({ photo: url });
-      toast('انحفظت صورتك', { icon: 'check' });
-      app.closeSheet();
+      const cap = isLogo ? 40000 : 90000;
+      while (url.length > cap && q > 0.5) { q -= 0.08; url = c.toDataURL('image/jpeg', q); }
+      if (isLogo) {
+        patchProfile({ sources: { [target.id]: { logo: url } } });
+        toast('انحفظ لوكو ' + (target.name || ''), { icon: 'check' });
+      } else {
+        patchProfile({ photo: url });
+        toast('انحفظت صورتك', { icon: 'check' });
+      }
+      if (target && target.back) target.back(); else app.closeSheet();
     } catch (e) {
       toast('ما گدرنا نحفظ الصورة', { icon: 'alert', tone: 'warn' });
     } finally { setBusy(false); }
   };
 
   return (
-    <Sheet open={!!cfg} onClose={app.closeSheet} title="صورتك" className="photo-sheet"
-      footer={<div className="add-foot"><Btn kind="primary" size="lg" block icon="check" onClick={save} disabled={!img || busy}>احفظ الصورة</Btn></div>}>
+    <Sheet open={!!cfg} onClose={() => (target && target.back ? target.back() : app.closeSheet())} title={isLogo ? 'لوكو ' + (target.name || '') : 'صورتك'} className="photo-sheet"
+      footer={<div className="add-foot"><Btn kind="primary" size="lg" block icon="check" onClick={save} disabled={!img || busy}>{isLogo ? 'احفظ اللوكو' : 'احفظ الصورة'}</Btn></div>}>
       <div className="photo-body">
-        <div className="photo-view" style={{ width: VIEW, height: VIEW }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}
-          role="img" aria-label="حرّك الصورة حتى تضبط وجهك بالدائرة">
+        <div className={cx('photo-view', isLogo && 'is-logo', isLogo && light && 'is-light')} style={{ width: VIEW, height: VIEW }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={wheel}
+          role="img" aria-label={isLogo ? 'حرّك اللوكو حتى تضبطه بالمربع' : 'حرّك الصورة حتى تضبط وجهك بالدائرة'}>
           {img ? <img src={img.src} alt="" draggable="false" style={{ width: w, height: hh, transform: 'translate(-50%, -50%) translate(' + pos.x + 'px, ' + pos.y + 'px)' }} /> : <span className="photo-wait" />}
-          <span className="photo-ring" />
+          <span className={cx('photo-ring', isLogo && 'is-square')} />
         </div>
-        <p className="hint center">اسحب الصورة حتى تضبطها، وكبّرها بإصبعين أو بالشريط.</p>
+        <p className="hint center">{isLogo ? 'صغّره أو كبّره حتى يبين اللوكو مثل ما تريد بالمربع.' : 'اسحب الصورة حتى تضبطها، وكبّرها بإصبعين أو بالشريط.'}</p>
         <div className="photo-zoom">
           <Icon name="minus" size={18} />
-          <Slider id="photo-z" value={Math.round((zoom - 1) * 100 / 3)} min={0} max={100} onChange={(v) => setZ(1 + (v * 3) / 100)} label="التكبير" valueText={Math.round(zoom * 100) + '%'} />
+          <Slider id="photo-z" value={Math.round(((zoom - minZ) * 100) / (4 - minZ))} min={0} max={100} onChange={(v) => setZ(minZ + (v * (4 - minZ)) / 100)} label="التكبير" valueText={Math.round(zoom * 100) + '%'} />
           <Icon name="plus" size={18} />
         </div>
+        {isLogo ? <Seg size="sm" label="خلفية اللوكو" options={[{ value: 'dark', label: 'خلفية غامقة' }, { value: 'light', label: 'خلفية فاتحة' }]} value={light ? 'light' : 'dark'} onChange={(v) => setLight(v === 'light')} /> : null}
       </div>
     </Sheet>
   );
@@ -143,4 +164,40 @@ export function PhotoButton({ photo, name, size = 84 }) {
 export function removePhoto() {
   patchProfile({ photo: '' });
   toast('انشالت الصورة', { icon: 'trash' });
+}
+
+/** A dark logo on a see-through background would vanish on the dark tile: such logos start on a light one. */
+function darkSeeThrough(im) {
+  try {
+    const n = 48, c = document.createElement('canvas');
+    c.width = n; c.height = n;
+    const g = c.getContext('2d');
+    g.drawImage(im, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    let clear = 0, solid = 0, lum = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 40) { clear++; continue; }
+      solid++; lum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+    }
+    return clear > n * n * 0.1 && solid > 0 && lum / solid < 0.42;
+  } catch (e) { return false; }
+}
+
+/** An income source's tile: its logo, or its first letter. */
+export function SrcLogo({ logo, name, className }) {
+  return <span className={cx('src-logo', className, logo && 'has-img')}>{logo ? <img src={logo} alt="" draggable="false" /> : String(name || '').trim().charAt(0)}</span>;
+}
+
+/** The tile as a button: tap to add or change the logo. */
+export function SrcLogoButton({ id, logo, name, className, back }) {
+  const picker = usePhotoPicker({ kind: 'source', id, name, back });
+  return (
+    <span className="src-logo-wrap">
+      <button type="button" className="src-logo-btn" onClick={picker.open} aria-label={(logo ? 'غيّر لوكو ' : 'ضيف لوكو لـ ') + name}>
+        <SrcLogo logo={logo} name={name} className={className} />
+        {logo ? null : <span className="src-logo-badge" aria-hidden="true"><Icon name="camera" size={12} /></span>}
+      </button>
+      {picker.input}
+    </span>
+  );
 }

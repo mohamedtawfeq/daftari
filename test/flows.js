@@ -543,6 +543,21 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
     ok(clip && clip.replace('-', '−') === shown, 'copy ' + lbl + ': ' + clip + ' (shown ' + shown + ')');
   }
   ok(await page.locator('.onx-copy.is-done').count() === 1, 'the copy button turns into a tick');
+
+  console.log('\n[20] an income source gets a logo');
+  await page.evaluate(() => { location.hash = 'income'; }); await sleep(page, 600);
+  const fcard = page.locator('.src', { hasText: 'Fajr Group' }).first();
+  await fcard.locator('.src-logo-wrap input[type=file]').setInputFiles(path.join(__dirname, 'fixtures', 'logo.png'));
+  await page.waitForSelector('.photo-sheet .photo-view img'); await sleep(page, 400);
+  ok(await page.locator('.photo-view.is-logo.is-light').count() === 1, 'a dark see-through logo starts on a light background');
+  await page.locator('.photo-sheet button', { hasText: 'احفظ اللوكو' }).click(); await sleep(page, 600);
+  const lg = ((await profile(page)).sources.fajr || {}).logo || '';
+  ok(/^data:image\/jpeg;base64,/.test(lg) && lg.length < 40000, 'saved in the profile as a small JPEG: ' + lg.length + ' chars');
+  ok(await fcard.locator('.src-logo.has-img img').count() === 1, 'the card shows the logo');
+  await fcard.locator('button[aria-label^="إعدادات"]').click(); await sleep(page, 400);
+  await page.locator('.src-logo-row button', { hasText: 'شيله' }).click(); await sleep(page, 300);
+  ok(!((await profile(page)).sources.fajr || {}).logo, 'and «شيله» takes it off');
+  await page.keyboard.press('Escape'); await sleep(page, 300);
   await page.context().close();
 
   await browser.close();

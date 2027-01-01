@@ -113,11 +113,11 @@ export function IconBtn({ icon, label, onClick, badge, className, size = 22, ...
   );
 }
 
-export function Chip({ active, icon, children, onClick, role, small, className }) {
+export function Chip({ active, icon, img, children, onClick, role, small, className }) {
   return (
     <button type="button" role={role} aria-checked={role === 'radio' ? !!active : undefined} aria-pressed={role ? undefined : !!active}
       className={cx('chip', active && 'is-on', small && 'chip-sm', className)} onClick={onClick}>
-      {icon ? <Icon name={icon} size={17} /> : null}
+      {img ? <img className="chip-img" src={img} alt="" draggable="false" /> : icon ? <Icon name={icon} size={17} /> : null}
       <span>{children}</span>
     </button>
   );

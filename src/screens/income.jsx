@@ -2,6 +2,7 @@
 /** @jsxFrag Fragment */
 const { createElement: h, Fragment, useState, useEffect } = React;
 import { Icon } from '../icons.jsx';
+import { SrcLogo, SrcLogoButton } from '../photo.jsx';
 import { useApp } from '../appctx.js';
 import { Amount, Ticker, Delta, Btn, Bar, MonthSwitch, IconBtn, cx } from '../ui.jsx';
 import { Header, DemoBanner } from '../shell.jsx';
@@ -70,7 +71,7 @@ export function Income() {
           return (
             <div key={x.id} className="card span-6 src">
               <div className="src-head">
-                <span className={cx('src-logo', SRC_CLS[i % SRC_CLS.length])}>{name.charAt(0)}</span>
+                {x.orphan ? <SrcLogo logo={def.logo} name={name} className={SRC_CLS[i % SRC_CLS.length]} /> : <SrcLogoButton id={x.id} logo={def.logo} name={name} className={SRC_CLS[i % SRC_CLS.length]} />}
                 <span className="src-name"><b>{name}</b><small>{(KIND[def.kind] || 'دخل') + (def.day ? ' · يقبض يوم ' + digits(String(def.day)) : '')}</small></span>
                 {!x.orphan ? <IconBtn icon="sliders" size={20} label={'إعدادات ' + name} onClick={() => app.openEdit('source', x.id, def)} /> : null}
               </div>
