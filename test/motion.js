@@ -37,7 +37,8 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { failed++; consol
   const nav = await page.evaluate(() => { const s = document.querySelector('.screen'); const a = s.getAnimations()[0]; return { dir: s.getAttribute('data-dir'), ms: a ? a.effect.getTiming().duration : 0 }; });
   await page.screenshot({ path: path.join(out, 'nav-mid.png') });
   ok((await page.evaluate(() => window.__vt)) === 0, 'no view transition (no frozen snapshot)');
-  ok(await page.evaluate(() => document.querySelectorAll('.screen').length === 1 && document.querySelector('.screen').dataset.dir === 'pager'), 'tab tap slides the pages as one strip, then the new page is the live one (' + nav.dir + ')');
+  ok(await page.evaluate(() => document.querySelectorAll('#main > .screen:not(.is-peek)').length === 1 && document.querySelector('#main > .screen:not(.is-peek)').dataset.dir === 'pager'), 'tab tap slides the pages as one strip, then the new page is the live one (' + nav.dir + ')');
+  ok(await page.evaluate(() => [...document.querySelectorAll('#main > .screen.is-peek')].every((e) => e.hasAttribute('inert') && e.getAttribute('aria-hidden') === 'true')), 'pages drawn beside it are inert and hidden from screen readers');
   ok(await page.evaluate(() => getComputedStyle(document.querySelector('.screen')).opacity === '1'), 'no fade at any point');
   ok(shownIn < 600, 'new page on screen in ' + shownIn + 'ms');
   await page.waitForTimeout(500);
@@ -62,7 +63,7 @@ const ok = (c, m) => { if (c) console.log('  ✓ ' + m); else { failed++; consol
     await swipe(300, 420, -170, 4, 220);
     ok(await route() === 'income', 'swipe left: back to income');
     await swipe(150, 420, 40, 0, 500);
-    ok(await route() === 'income' && await page.evaluate(() => !document.getElementById('main').style.transform && !document.querySelector('.is-peek')), 'short slow drag springs back, the peeked page goes away');
+    ok(await route() === 'income' && await page.evaluate(() => !document.getElementById('main').style.transform && !document.documentElement.classList.contains('is-paging')), 'short slow drag springs back');
     await swipe(200, 600, 30, -260, 250);
     ok(await route() === 'income', 'a vertical scroll never changes page');
     await swipe(300, 420, -170, 4, 220); await swipe(300, 420, -170, 4, 220);

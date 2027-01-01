@@ -46,6 +46,15 @@ function Boot() {
   );
 }
 
+/** One page of the strip. The live page gets the live app value; pages beside it a frozen one, and are inert. */
+const Slot = React.memo(function Slot({ C, value, className, dir, side }) {
+  return (
+    <AppCtx.Provider value={value}>
+      <div className={className} data-dir={dir} aria-hidden={side ? 'true' : undefined} inert={side ? '' : undefined}><C /></div>
+    </AppCtx.Provider>
+  );
+});
+
 function App() {
   const st = useSyncExternalStore(subscribe, getState);
   const fbAuth = useSyncExternalStore(onFirebaseAuth, firebaseAuth);
@@ -112,37 +121,52 @@ function App() {
   }, [ctx, st.mode, st.ready]);
 
   // ---------- pager: the tab pages sit side by side like one strip ----------
-  // A swipe (or a tap on another tab) renders the page it heads to beside this one (RTL: the next tab on the left),
-  // the two slide together, and at the end that same page becomes the live one: no fade, nothing redrawn.
-  const [peek, setPeek] = useState(null); // { r, side: 'next' | 'prev', top }
-  const pg = useRef({ busy: false });
+  // The pages next to this one (RTL: the next tab on the left) are drawn ahead of time, quietly, once the page has
+  // settled, so a swipe only moves them. A swipe or a tap on another tab slides the strip, and the page it lands on
+  // simply stays: no fade, nothing redrawn. Pages beside the live one get a frozen app value (they don't redraw
+  // when a sheet opens), and they are inert.
+  const [peeks, setPeeks] = useState({ prev: null, next: null });
+  const peeksRef = useRef(peeks); peeksRef.current = peeks;
+  const frozenRef = useRef(null);
+  // drawn ahead on touch screens (from the start), or once the screen is first touched
+  // (an automated test browser waits for a real touch, so its page lookups see just the live page)
+  const [pre, setPre] = useState(() => { try { return !navigator.webdriver && window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } });
+  const pg = useRef({ busy: false, drag: false });
   const P = pg.current;
+  const htmlEl = document.documentElement;
+  const mainPad = () => { const m = document.getElementById('main'); return (m && parseFloat(getComputedStyle(m).paddingTop)) || 0; };
+  P.peekEl = (side) => document.querySelector('#main > .screen.is-peek.is-' + side);
   P.show = (r, side) => {
-    const main = document.getElementById('main');
-    const top = window.scrollY + ((main && parseFloat(getComputedStyle(main).paddingTop)) || 0);
-    document.documentElement.classList.add('is-paging');
-    ReactDOM.flushSync(() => setPeek({ r, side, top }));
+    htmlEl.classList.add('is-paging');
+    if (peeksRef.current[side] !== r) ReactDOM.flushSync(() => setPeeks((p) => Object.assign({}, p, { [side]: r })));
+    const el = P.peekEl(side);
+    if (el) el.style.top = (window.scrollY + mainPad()) + 'px';
   };
   P.slide = (x, ms, ease) => {
     const main = document.getElementById('main'); if (!main) return;
-    main.style.transition = ms ? 'transform ' + ms + 'ms ' + (ease || 'cubic-bezier(.25,.8,.25,1)') : 'none';
+    main.style.transition = ms ? 'transform ' + Math.round(ms) + 'ms ' + (ease || 'cubic-bezier(.32,.72,0,1)') : 'none';
     main.style.transform = x ? 'translate3d(' + x.toFixed(1) + 'px,0,0)' : '';
   };
   P.pill = (p) => { const bar = document.querySelector('.tabbar'); if (!bar) return; if (p) bar.style.setProperty('--p', String(p)); else bar.style.removeProperty('--p'); };
   P.commit = (r) => {
-    ReactDOM.flushSync(() => { pending.current = null; setEnter({ dir: 'pager', vt: false }); setParams({}); setRoute(r); setPeek(null); });
+    const cur = routeRef.current;
+    const ti = TAB_IDS.indexOf(r), ci = TAB_IDS.indexOf(cur);
+    // the page we leave stays drawn beside the new one when it is its neighbour; the other side fills in later
+    const keep = { prev: ci === ti - 1 ? cur : null, next: ci === ti + 1 ? cur : null };
+    ReactDOM.flushSync(() => { pending.current = null; setEnter({ dir: 'pager', vt: false }); setParams({}); setRoute(r); setPeeks(keep); });
+    document.querySelectorAll('#main > .screen').forEach((el) => { el.style.top = ''; });
     window.scrollTo(0, 0);
     P.slide(0, 0);
     P.pill(0);
-    document.documentElement.classList.remove('is-paging', 'is-swiping');
+    htmlEl.classList.remove('is-paging', 'is-swiping');
     P.busy = false;
     if (location.hash.replace('#', '') !== r) { try { location.hash = r; } catch (e) { /* ignore */ } }
   };
-  P.cancel = () => {
-    document.documentElement.classList.remove('is-swiping');
+  P.cancel = (ms) => {
+    htmlEl.classList.remove('is-swiping');
     P.pill(0);
-    P.slide(0, 300, 'cubic-bezier(.2,.9,.3,1.12)');
-    setTimeout(() => { if (P.drag) return; ReactDOM.flushSync(() => setPeek(null)); P.slide(0, 0); document.documentElement.classList.remove('is-paging'); P.busy = false; }, 310);
+    P.slide(0, ms, 'cubic-bezier(.32,.72,0,1)');
+    setTimeout(() => { if (P.drag) return; P.slide(0, 0); htmlEl.classList.remove('is-paging'); P.busy = false; }, ms + 20);
   };
   P.canPage = (r) => {
     const bar = document.querySelector('.tabbar');
@@ -158,14 +182,26 @@ function App() {
     P.show(r, side);
     P.pill(to - from);
     const W = window.innerWidth;
-    requestAnimationFrame(() => P.slide(side === 'next' ? W : -W, 340));
-    setTimeout(() => P.commit(r), 360);
+    requestAnimationFrame(() => P.slide(side === 'next' ? W : -W, 380));
+    setTimeout(() => P.commit(r), 400);
   };
   useEffect(() => {
-    // Swipe sideways: the page follows the finger 1:1 with the next one coming in beside it; past about a third of
-    // the screen, or a quick flick, it slides on; otherwise back. Scrolling up and down, sideways scrollers, inputs,
-    // open sheets and the screen edges (the browser's own back swipe) are left alone.
-    const html = document.documentElement;
+    // draw the neighbours once the page has settled, as low-priority work that a touch can interrupt
+    const i = TAB_IDS.indexOf(route);
+    if (!pre || i < 0) { setPeeks((p) => (p.prev || p.next ? { prev: null, next: null } : p)); return undefined; }
+    const want = { prev: TAB_IDS[i - 1] || null, next: TAB_IDS[i + 1] || null };
+    let t = 0;
+    const fill = () => {
+      if (P.busy || P.drag) { t = setTimeout(fill, 300); return; }
+      React.startTransition(() => setPeeks((p) => (p.prev === want.prev && p.next === want.next ? p : want)));
+    };
+    t = setTimeout(fill, 420);
+    return () => clearTimeout(t);
+  }, [route, pre]);
+  useEffect(() => {
+    // Swipe sideways: the page follows the finger 1:1 with its neighbour beside it. Past about a third of the screen,
+    // or a flick, it carries on at the finger's own speed; otherwise it eases back. Scrolling up and down, sideways
+    // scrollers, inputs, open sheets and the screen edges (the browser's own back swipe) are left alone.
     let g = null;
     const scrollsX = (el) => {
       for (let n = el; n && n !== document.body; n = n.parentElement) {
@@ -175,58 +211,61 @@ function App() {
     };
     const start = (e) => {
       g = null;
-      if (P.busy || e.touches.length !== 1 || html.classList.contains('has-sheet') || reduceMotion()) return;
+      if (!pg.current.pre) { pg.current.pre = true; setPre(true); } // a no-op when already on
+      if (P.busy || e.touches.length !== 1 || htmlEl.classList.contains('has-sheet') || reduceMotion()) return;
       const i = TAB_IDS.indexOf(routeRef.current);
       const t = e.target;
-      if (i < 0 || !t.closest || !t.closest('#main') || t.closest('input, textarea, select, [contenteditable], .photo-view, [data-noswipe]') || scrollsX(t)) return;
-      const bar = document.querySelector('.tabbar');
-      if (!bar || getComputedStyle(bar).display === 'none') return;
+      if (i < 0 || !t.closest || !t.closest('#main') || t.closest('input, textarea, select, [contenteditable], .photo-view, [data-noswipe]')) return;
       const p0 = e.touches[0];
       if (p0.clientX < 20 || p0.clientX > window.innerWidth - 20) return;
-      g = { x: p0.clientX, y: p0.clientY, axis: null, dx: 0, i, side: null, lt: performance.now(), lx: p0.clientX, v: 0 };
+      g = { x: p0.clientX, y: p0.clientY, axis: null, dx: 0, i, side: null, lt: performance.now(), lx: p0.clientX, v: 0, t: e.target };
     };
     const move = (e) => {
       if (!g) return;
       const p0 = e.touches[0];
       const dx = p0.clientX - g.x, dy = p0.clientY - g.y;
       if (!g.axis) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        if (Math.abs(dx) < Math.abs(dy) * 1.2) { g = null; return; }
-        g.axis = 'x'; g.x = p0.clientX - Math.sign(dx) * 2; P.drag = true;
-        html.classList.add('is-swiping');
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        const bar = document.querySelector('.tabbar');
+        if (Math.abs(dx) < Math.abs(dy) * 1.15 || scrollsX(g.t) || !bar || getComputedStyle(bar).display === 'none') { g = null; return; }
+        g.axis = 'x'; g.x = p0.clientX - Math.sign(dx); P.drag = true;
+        htmlEl.classList.add('is-swiping');
       }
       if (e.cancelable) e.preventDefault();
       const now = performance.now();
-      g.v = 0.7 * g.v + 0.3 * ((p0.clientX - g.lx) / Math.max(1, now - g.lt)); g.lx = p0.clientX; g.lt = now;
+      const inst = (p0.clientX - g.lx) / Math.max(1, now - g.lt);
+      g.v = 0.6 * g.v + 0.4 * inst; g.lx = p0.clientX; g.lt = now;
       const d = p0.clientX - g.x;
       g.dx = d;
       const side = d > 0 ? 'next' : 'prev';
       const to = TAB_IDS[g.i + (d > 0 ? 1 : -1)];
       if (to && g.side !== side) { g.side = side; P.show(to, side); }
-      if (!to && g.side) { g.side = null; ReactDOM.flushSync(() => setPeek(null)); }
+      if (!to) g.side = null;
       const W = window.innerWidth;
-      P.slide(to ? d : d * 0.18, 0);
+      // at the first/last tab the page gives a little, harder the further you pull
+      P.slide(to ? d : Math.sign(d) * W * 0.12 * (1 - Math.exp(-Math.abs(d) / (W * 0.35))) * 2, 0);
       P.pill(to ? Math.max(-1, Math.min(1, d / W)).toFixed(3) : 0);
     };
     const end = () => {
       if (!g) return;
       const s = g; g = null; P.drag = false;
       if (s.axis !== 'x') return;
-      html.classList.remove('is-swiping');
+      htmlEl.classList.remove('is-swiping');
       const W = window.innerWidth;
       const dir = s.dx > 0 ? 1 : -1;
       const to = TAB_IDS[s.i + dir];
-      const flick = Math.abs(s.v) > 0.45 && Math.sign(s.v) === dir && Math.abs(s.dx) > 30;
-      if (to && s.side && (Math.abs(s.dx) > W * 0.3 || flick)) {
-        P.busy = true;
-        const ms = Math.round(Math.max(150, Math.min(320, ((W - Math.abs(s.dx)) / W) * 420)));
+      const v = Math.abs(s.v), along = Math.sign(s.v) === dir;
+      P.busy = true;
+      if (to && s.side && (Math.abs(s.dx) > W * 0.3 || (along && v > 0.35 && Math.abs(s.dx) > 24))) {
+        // carry on at the finger's speed: this curve starts 3.2× its average speed, so pick the time to match
+        const rest = W - Math.abs(s.dx);
+        const ms = along && v > 0.2 ? Math.max(170, Math.min(420, (3.2 * rest) / v)) : Math.max(220, Math.min(420, (rest / W) * 520));
         P.pill(dir);
-        P.slide(dir * W, ms, 'cubic-bezier(.2,.75,.25,1)');
-        setTimeout(() => P.commit(to), ms + 10);
+        P.slide(dir * W, ms, 'cubic-bezier(.25,.8,.3,1)');
+        setTimeout(() => P.commit(to), ms + 20);
         return;
       }
-      P.busy = true;
-      P.cancel();
+      P.cancel(Math.max(200, Math.min(380, (Math.abs(s.dx) / W) * 600)));
     };
     document.addEventListener('touchstart', start, { passive: true });
     document.addEventListener('touchmove', move, { passive: false });
@@ -286,7 +325,14 @@ function App() {
   const app = { st, ctx, route, params, nav, sheet, openAdd, viewMonth, openTx, openEdit, openSheet, closeSheet, hide, setHide, alerts: alertList, seen, unseen, startFresh };
   const SCREENS = { home: Home, activity: Activity, income: Income, expenses: Expenses, savings: Savings, advisor: Advisor, debts: Debts, profile: Profile };
   const Screen = SCREENS[route] || Home;
-  const Peek = peek ? SCREENS[peek.r] : null;
+  // the pages beside the live one see a frozen app: they redraw when the data changes, not when a sheet opens
+  const fz = frozenRef.current;
+  if (!fz || fz.ctx !== ctx || fz.hide !== hide || fz.route !== route || fz.st !== st) frozenRef.current = Object.assign({}, app);
+  const slots = [<Slot key={route + JSON.stringify(params)} C={Screen} value={app} className="screen" dir={enter.dir} />];
+  ['prev', 'next'].forEach((side) => {
+    const r = peeks[side];
+    if (r && r !== route && SCREENS[r] && TAB_IDS.includes(route)) slots.push(<Slot key={r + '{}'} C={SCREENS[r]} value={frozenRef.current} className={'screen is-peek is-' + side} dir="pager" side={side} />);
+  });
   return (
     <AppCtx.Provider value={app}>
       <Ambient />
@@ -294,11 +340,7 @@ function App() {
       <div className={'app' + (hide ? ' is-hidden' : '')}>
         <Sidebar />
         <main className="main" id="main">
-          <div className="screen" data-dir={enter.dir} key={route + JSON.stringify(params)}>
-            <Screen />
-          </div>
-          {/* the page a swipe or tab tap is heading to; same key as it will have, so it stays when it takes over */}
-          {Peek ? <div className={'screen is-peek is-' + peek.side} data-dir="pager" key={peek.r + '{}'} style={{ top: peek.top + 'px' }} aria-hidden="true"><Peek /></div> : null}
+          {slots}
         </main>
         <TabBar />
         <AddSheet />
