@@ -70,6 +70,7 @@ function Hero() {
   const app = useApp();
   const { ctx, hide } = app;
   const [tier, setTier] = useState(0);
+  const [copied, setCopied] = useState(-1);
   const liquid = ctx.balance;
   const saved = ctx.savingsIQD;
   const owed = ctx.owedToMe + ctx.jamHeld;
@@ -81,6 +82,16 @@ function Hero() {
     saved > 0 ? ltr('+' + money(saved)) + ' بالحصالات' : 'ماكو مدخرات بعد',
     owed > 0 ? ltr('+' + money(owed)) + ' تطلبها من الناس' + (ctx.jamHeld > 0 ? ' والجمعية' : '') + (ctx.iOwe > 0 ? ' · ' + ltr(money(ctx.iOwe)) + ' عليك' : '') : 'محد يطلبك شي هسه',
   ];
+  // Copy the number shown (السيولة / مع المدخرات / الكاملة) as the owner reads it, e.g. «386,690».
+  const copy = () => {
+    const text = (v < 0 ? '-' : '') + fmt(Math.abs(v));
+    const done = () => { setCopied(tier); setTimeout(() => setCopied(-1), 1600); toast('انسخ رقم ' + TIER_LABELS[tier] + ': ' + text + ' د.ع', { icon: 'copy' }); };
+    const fallback = () => {
+      try { const ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); done(); }
+      catch (e) { toast('ما كدرت أنسخ، جرب مرة ثانية', { icon: 'alert', tone: 'warn' }); }
+    };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback(); } catch (e) { fallback(); }
+  };
   const s = ctx.stats[ctx.ym];
   const spentDays = Object.keys(s.byDay).map((k) => s.byDay[k]);
   const top = Math.sqrt(Math.max(1, ...spentDays));
@@ -96,7 +107,12 @@ function Hero() {
       <div className="card onx-hero">
         <div className="onx-ember" aria-hidden="true" />
         <div className="onx-hero-top">
-          <span className="onx-hero-lbl">{TIER_LABELS[tier]}</span>
+          <span className="onx-hero-lbl">
+            {TIER_LABELS[tier]}
+            <button type="button" className={cx('onx-copy', copied === tier && 'is-done')} onClick={copy} aria-label={'انسخ رقم ' + TIER_LABELS[tier]}>
+              <Icon name={copied === tier ? 'check' : 'copy'} size={17} />
+            </button>
+          </span>
           <SyncBadge />
         </div>
         <div className="onx-hero-num">

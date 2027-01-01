@@ -5,7 +5,7 @@ import { AppCtx } from './appctx.js';
 import { LOGO } from './logo.js';
 import { init, preloadCache, subscribe, getState, replaceAll, markSeen, seenNow, autoPostJams } from './store.js';
 import { compute, alerts as buildAlerts } from './calc.js';
-import { setDigits, todayISO, fmt, digits, reduceMotion } from './util.js';
+import { setDigits, todayISO, fmt, digits, reduceMotion, daysInMonth } from './util.js';
 import { ToastHost, toast } from './ui.jsx';
 import { Sidebar, TabBar, NAV, Ambient } from './shell.jsx';
 import { AddSheet, AlertsSheet, EditSheet } from './sheets.jsx';
@@ -263,7 +263,15 @@ function App() {
     if (location.hash.replace('#', '') !== r) { try { location.hash = r; } catch (e) { /* ignore */ } }
     go(r, p);
   }
-  function openAdd(preset) { setSheet({ kind: 'add', preset: preset || {}, n: Date.now() }); }
+  // A page showing a past month (المصاريف / الواردات) tells us so: «+» then adds to that month (its last day).
+  const viewYm = useRef(null);
+  function viewMonth(ym) { viewYm.current = ym || null; }
+  function openAdd(preset) {
+    const p = Object.assign({}, preset || {});
+    const v = viewYm.current;
+    if (!p.date && v && ctx && v < ctx.ym) p.date = v + '-' + String(daysInMonth(v)).padStart(2, '0');
+    setSheet({ kind: 'add', preset: p, n: Date.now() });
+  }
   function openTx(tx) { setSheet({ kind: 'add', edit: tx, n: Date.now() }); }
   function openEdit(what, id, value, extra) { setSheet(Object.assign({ kind: 'edit', what, id, value, n: Date.now() }, extra || {})); }
   function openSheet(s) { setSheet(Object.assign({ n: Date.now() }, s)); }
@@ -275,7 +283,7 @@ function App() {
   if (st.ready && (!st.profile || st.profile.onboarded === false)) return <><Ambient /><Onboarding /><ToastHost /></>;
   if (!ctx) return <Boot />;
 
-  const app = { st, ctx, route, params, nav, sheet, openAdd, openTx, openEdit, openSheet, closeSheet, hide, setHide, alerts: alertList, seen, unseen, startFresh };
+  const app = { st, ctx, route, params, nav, sheet, openAdd, viewMonth, openTx, openEdit, openSheet, closeSheet, hide, setHide, alerts: alertList, seen, unseen, startFresh };
   const SCREENS = { home: Home, activity: Activity, income: Income, expenses: Expenses, savings: Savings, advisor: Advisor, debts: Debts, profile: Profile };
   const Screen = SCREENS[route] || Home;
   const Peek = peek ? SCREENS[peek.r] : null;

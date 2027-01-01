@@ -1070,7 +1070,11 @@ button.card { text-align: start; color: inherit; font: inherit; }
 @keyframes onx-ember { to { opacity: 0.75; transform: scale(1.06); } }
 .onx-hero > :not(.onx-ember) { position: relative; }
 .onx-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.onx-hero-lbl { font-size: 15px; font-weight: 700; color: #d1d1d6; }
+.onx-hero-lbl { font-size: 15px; font-weight: 700; color: #d1d1d6; display: inline-flex; align-items: center; gap: 6px; }
+.onx-copy { position: relative; width: 32px; height: 32px; margin: -6px 0; border: 0; border-radius: 999px; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); color: #a3a3aa; transition: background-color 0.2s, color 0.2s, transform 0.15s; }
+.onx-copy::after { content: ''; position: absolute; inset: -6px; }
+.onx-copy:active { transform: scale(0.9); }
+.onx-copy.is-done { color: var(--pos, #34d27b); background: rgba(52, 210, 123, 0.12); }
 .onx-hero-num { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
 .onx-hero .amt-hero { font-size: 54px; }
 .onx-hero .amt-hero .amt-num { background: linear-gradient(180deg, #fff 45%, #ffd9bc); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -1286,3 +1290,4 @@ button.onx-card { cursor: pointer; }
 /* «سجّل قبض» from a card: what's left, and a one-tap «كل الباقي» */
 .add-rest { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-radius: 16px; background: rgba(255,255,255,.04); color: var(--t2); font-size: 13.5px; line-height: 1.5; }
 .add-rest .chip { flex: none; }
+.add-month { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: 13px; color: var(--acc-2); font-weight: 700; }

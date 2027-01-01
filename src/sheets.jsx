@@ -6,7 +6,7 @@ import { useApp } from './appctx.js';
 import { parseLink, backupNow } from './sheetbackup.js';
 import { Sheet, Seg, Chip, Btn, Keypad, entryText, entryValue, MoneyField, TextField, Toggle, Stepper, toast, cx, Group, Row } from './ui.jsx';
 import { addTx, putTx, moveTx, putDebt, patchProfile, setPlan, markSeen } from './store.js';
-import { fmt, fmtUSD, fmtCur, curLabel, digits, todayISO, addDays, nowTime, ymOf, uid, roundTo, relDay, pct, compact, parseNum, ltr, ymAdd, ymDiff, ymLabel, daysInMonth } from './util.js';
+import { fmt, fmtUSD, fmtCur, curLabel, digits, todayISO, addDays, nowTime, ymOf, uid, roundTo, relDay, pct, compact, parseNum, ltr, ymAdd, ymDiff, ymLabel, ymName, daysInMonth } from './util.js';
 import { txIQD } from './calc.js';
 import { PhotoButton, removePhoto } from './photo.jsx';
 
@@ -92,7 +92,7 @@ export function AddSheet() {
     setOldDebt(!!(t && t.synthetic));
     setIsolated(!!preset.isolated || !!(ed && ed.isolated) || !!(t && t.synthetic && ctx.debtsMap[t.debt] && ctx.debtsMap[t.debt].isolated));
     setNote(t ? t.n || '' : preset.note || '');
-    setDate(t ? t.d : todayISO());
+    setDate(t ? t.d : preset.date || todayISO());
   }, [open, cfg && cfg.n]);
 
   const jarObj = ctx.jars.find((j) => j.id === jar);
@@ -203,15 +203,21 @@ export function AddSheet() {
     : type === 'exp' ? 'سجّل المصروف' : type === 'inc' ? (preset.src && preset.rest !== undefined && src === preset.src ? 'سجّل القبض' : 'سجّل الوارد') : type === 'save' ? (jarDir === 'in' ? 'حط بالحصالة' : 'سجّل السحب')
     : mode === 'repay' ? 'سجّل الدفعة' : 'سجّل الدين';
 
+  const prevYm = ymAdd(ymOf(todayISO()), -1);
+  const otherMonth = ymOf(date) !== ymOf(todayISO());
   const dateChips = (
+    <>
     <div className="chips-row">
       <Chip small active={date === todayISO()} onClick={() => setDate(todayISO())} icon="calendar">اليوم</Chip>
       <Chip small active={date === addDays(todayISO(), -1)} onClick={() => setDate(addDays(todayISO(), -1))}>أمس</Chip>
+      <Chip small active={ymOf(date) === prevYm} onClick={() => setDate(prevYm + '-' + String(daysInMonth(prevYm)).padStart(2, '0'))}>{ymName(prevYm)}</Chip>
       <label className="chip chip-sm chip-date">
         <span className="sr">تاريخ ثاني</span>
         <input id="add-date" type="date" value={date} max={todayISO()} onChange={(e) => e.target.value && setDate(e.target.value)} />
       </label>
     </div>
+    {otherMonth ? <p className="add-month"><Icon name="calendar" size={15} />{'ينحسب على شهر ' + ymLabel(ymOf(date)) + ' · ' + relDay(date, todayISO())}</p> : null}
+    </>
   );
 
   return (

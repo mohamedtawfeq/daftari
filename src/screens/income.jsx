@@ -1,6 +1,6 @@
 /** @jsx h */
 /** @jsxFrag Fragment */
-const { createElement: h, Fragment, useState } = React;
+const { createElement: h, Fragment, useState, useEffect } = React;
 import { Icon } from '../icons.jsx';
 import { useApp } from '../appctx.js';
 import { Amount, Ticker, Delta, Btn, Bar, MonthSwitch, IconBtn, cx } from '../ui.jsx';
@@ -17,6 +17,8 @@ export function Income() {
   const app = useApp();
   const { ctx, hide } = app;
   const [ym, setYm] = useState(app.params.ym || ctx.ym);
+  // the «+» button adds to the month shown here (only for the live page, not one sliding in)
+  useEffect(() => { if (app.route !== 'income') return undefined; app.viewMonth(ym); return () => app.viewMonth(null); }, [ym, app.route]);
   const minYm = ctx.dataMonths[0] || ctx.ym;
   const s = ctx.stats[ym] || ctx.stats[ctx.ym];
   const cmp = compare(ctx, ym);

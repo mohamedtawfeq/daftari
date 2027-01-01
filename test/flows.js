@@ -515,6 +515,34 @@ const YM = (() => { const d = NOW ? new Date(Date.parse(NOW) + 3 * 3600e3) : new
   const first = key && (await rawTx(page, YM, 'jm-' + key + '-' + YM));
   ok(first && first.a === 100000, 'its first share was taken this month');
   if (errors.length) console.log('  console:', [...new Set(errors)].filter((e) => !/ERR_FAILED/.test(e)).join('\n  '));
+
+  console.log('\n[19] add to a past month; copy the balance numbers');
+  await page.keyboard.press('Escape'); await sleep(page, 300);
+  await page.evaluate(() => { location.hash = 'expenses'; }); await sleep(page, 500);
+  await page.locator('.mswitch button').first().click(); await sleep(page, 300);
+  await page.locator('.fab').click(); await page.waitForSelector('.sheet #add-date');
+  const prevYM = (() => { const [y, m] = YM.split('-').map(Number); return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0'); })();
+  ok((await page.inputValue('#add-date')).startsWith(prevYM), '«+» while viewing the month before opens on it: ' + (await page.inputValue('#add-date')));
+  ok(/ينحسب على شهر/.test(await page.locator('.add-month').innerText()), 'the sheet says which month it counts on');
+  await pad(page, '7000');
+  await page.locator('.sheet-foot button', { hasText: 'سجّل المصروف' }).click(); await sleep(page, 500);
+  t = (await txs(page, prevYM)).filter((x) => x.a === 7000 && x.k === 'exp').pop() || {};
+  ok(t.k === 'exp' && t.a === 7000 && (t.d || '').startsWith(prevYM), 'saved in the month before: ' + t.d + ' ' + t.a);
+  await page.evaluate(() => { location.hash = 'home'; }); await sleep(page, 500);
+  await page.locator('.fab').click(); await page.waitForSelector('.sheet #add-date');
+  ok(await page.inputValue('#add-date') === await page.evaluate(() => window.__today || new Date().toISOString().slice(0, 10)) || !/ينحسب/.test(await page.locator('.sheet').innerText()), 'from home «+» is back on today');
+  await page.locator('.sheet .chip', { hasText: await page.evaluate(() => document.querySelector('.sheet .chips-row .chip:nth-child(3)').textContent) }).click(); await sleep(page, 150);
+  ok((await page.inputValue('#add-date')).startsWith(prevYM), 'the previous-month chip picks its last day: ' + (await page.inputValue('#add-date')));
+  await page.keyboard.press('Escape'); await sleep(page, 400);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  for (const lbl of ['السيولة', 'مع المدخرات', 'الكاملة']) {
+    await page.locator('.onx-seg-b', { hasText: lbl }).click(); await sleep(page, 1400);
+    await page.locator('.onx-copy').click(); await sleep(page, 250);
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    const shown = (await page.locator('.onx-hero-num .amt, .onx-hero-num').first().innerText()).split('\n')[0].replace(/[^0-9,−-]/g, '');
+    ok(clip && clip.replace('-', '−') === shown, 'copy ' + lbl + ': ' + clip + ' (shown ' + shown + ')');
+  }
+  ok(await page.locator('.onx-copy.is-done').count() === 1, 'the copy button turns into a tick');
   await page.context().close();
 
   await browser.close();
